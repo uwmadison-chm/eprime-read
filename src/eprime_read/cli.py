@@ -73,7 +73,10 @@ def main(argv=None):
     for path in args.files:
         try:
             file_columns, rows = read(path, columns=columns, force=args.force)
-        except Exception as e:
+        # A damaged file can fail in any number of ways down in the decoders.
+        # This is the CLI boundary, so turn all of them into one line of advice
+        # rather than a traceback.
+        except Exception as e:  # noqa: BLE001
             sys.stderr.write(f"{path}: {e}\n")
             sys.stderr.write("Use --force to try processing anyhow\n")
             return 1

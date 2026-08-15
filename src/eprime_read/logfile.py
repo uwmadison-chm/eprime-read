@@ -25,7 +25,7 @@ class DamagedFileError(Exception):
 class Column:
     """A column name bound to the log level it was found at."""
 
-    __slots__ = ("name", "level")
+    __slots__ = ("level", "name")
 
     def __init__(self, name, level):
         self.name = name
@@ -51,7 +51,9 @@ class Column:
 class Frame:
     """One LogFrame. Values are keyed by "name[level]" using the frame's level."""
 
-    def __init__(self, level=None):
+    def __init__(self, level=0):
+        # 0 means "no LogLevel seen yet", which is what the parser starts each
+        # frame at. Levels the file actually uses begin at 1 (Session).
         self.level = level
         self.parent = None
         self.children = []
@@ -133,7 +135,7 @@ class LogfileParser:
         self.columns = list(columns) if columns else None
         self.force = force
         self.levels = [""]  # Index 0 is intentionally blank.
-        self.frames = None
+        self.frames = []
         self._found_cols = ColumnList()
 
     @staticmethod
@@ -167,7 +169,9 @@ class LogfileParser:
                 if key == HEADER_END:
                     break
                 if key == LEVEL_NAME_KEY:
-                    self.levels.append(val)
+                    # A bare "LevelName" with no value leaves the level unnamed
+                    # rather than named None.
+                    self.levels.append(val or "")
         self._found_cols.levels = self.levels
 
     def _frameify(self):
@@ -180,7 +184,7 @@ class LogfileParser:
             val = parts[1] if len(parts) > 1 else None
 
             if not in_frame:
-                if key == LEVEL_KEY:
+                if key == LEVEL_KEY and val is not None:
                     frame.level = int(val)
                 elif key == FRAME_START:
                     in_frame = True
@@ -230,8 +234,8 @@ class LogfileParser:
             except Exception:
                 if not self.force:
                     raise
-                if self.frames is None:
-                    self.frames = []
+                # With --force, whatever frames were built before the failure
+                # are what we report.
 
         pairs = self._found_cols.names_with_cols()
         columns = self.columns or [name for name, _ in pairs]

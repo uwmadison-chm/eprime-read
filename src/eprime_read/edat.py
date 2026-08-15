@@ -33,7 +33,7 @@ class Level:
 
 
 class Session:
-    __slots__ = ("subject", "session", "experiment", "guid")
+    __slots__ = ("experiment", "guid", "session", "subject")
 
     def __init__(self, subject, session, experiment, guid):
         self.subject = subject
@@ -51,7 +51,7 @@ class Session:
 class Variable:
     """A logged variable. `key` is the lowercased lookup name E-Prime uses."""
 
-    __slots__ = ("key", "name", "block")
+    __slots__ = ("block", "key", "name")
 
     def __init__(self, key, name, block):
         self.key = key
@@ -65,7 +65,7 @@ class Variable:
 class RecordFormat:
     """The field list for records at one level, selected by `selector`."""
 
-    __slots__ = ("selector", "level", "fields")
+    __slots__ = ("fields", "level", "selector")
 
     def __init__(self, selector, level, fields):
         self.selector = selector
@@ -84,7 +84,7 @@ class Record:
     each -- so the selector, not the level, decides how a record is read.
     """
 
-    __slots__ = ("record_id", "group_id", "level", "selector", "values", "children")
+    __slots__ = ("children", "group_id", "level", "record_id", "selector", "values")
 
     def __init__(self, record_id, group_id, level, selector, values):
         self.record_id = record_id
@@ -100,8 +100,7 @@ class Record:
     def walk(self):
         yield self
         for child in self.children:
-            for node in child.walk():
-                yield node
+            yield from child.walk()
 
     def __repr__(self):
         return (
@@ -151,8 +150,7 @@ def read_variables(data):
 def _postorder(record):
     """Children before parents -- the order frames appear in the text export."""
     for child in record.children:
-        for node in _postorder(child):
-            yield node
+        yield from _postorder(child)
     yield record
 
 

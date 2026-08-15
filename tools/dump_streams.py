@@ -9,8 +9,7 @@ import sys
 
 import olefile
 
-sys.path.insert(0, "src")
-from eprime_read.mfc import ArchiveReader  # noqa: E402
+from eprime_read.mfc import ArchiveReader
 
 
 def dump_levels(data):
@@ -56,7 +55,9 @@ def dump_variables(data, limit=12):
             name = r.read_string()
             tail = r._take(min(48, r.remaining))
             print(f'    {cls.name:<20} {name:<24} {tail.hex(" ")}')
-        except Exception as e:
+        # Desyncing is the normal outcome while a stream is still being worked
+        # out; report where it stopped and keep the tool usable.
+        except Exception as e:  # noqa: BLE001
             print(f"    stopped: {e}")
             break
         shown += 1
@@ -89,7 +90,9 @@ def main(argv):
         if dumper:
             try:
                 dumper(data)
-            except Exception as e:
+            # A dumper that cannot read its stream should fall back to hex,
+            # not abandon the remaining streams.
+            except Exception as e:  # noqa: BLE001
                 print(f"  FAILED: {e}")
                 hexdump(data)
         else:
