@@ -1,9 +1,9 @@
-"""Byte-for-byte comparison against expectations derived from optimus-ep.
+"""Byte-for-byte comparison against the expectations in tests/data/expected.
 
-The files in tests/data/expected started life as optimus-ep output, whose
-content is verified against E-DataAid, and were then rewritten through Python's
-csv module so the quoting is standard rather than Ruby-specific. See
-tools/gen_golden.rb and tools/normalize_golden.py for how to regenerate them.
+Those files started life as optimus-ep output, whose content is verified
+against E-DataAid, and were rewritten through Python's csv module so the
+quoting is standard rather than Ruby-specific. They are checked in as plain
+fixtures now, so a diff here means the reader changed what it reads.
 """
 
 import csv
@@ -35,24 +35,24 @@ def assert_same_text(produced, expected):
     p_lines = produced.split("\n")
     e_lines = expected.split("\n")
     for i, (p, e) in enumerate(zip(p_lines, e_lines), start=1):
-        if p != e:
-            for col, (pc, ec) in enumerate(zip(p.split("\t"), e.split("\t")), start=1):
-                if pc != ec:
-                    pytest.fail(
-                        "line %d, field %d: produced %r, expected %r" % (i, col, pc, ec)
-                    )
-            pytest.fail(
-                "line %d differs in field count: produced %d, expected %d"
-                % (i, len(p.split("\t")), len(e.split("\t")))
-            )
-    assert len(p_lines) == len(e_lines), "produced %d lines, expected %d" % (
-        len(p_lines),
-        len(e_lines),
+        if p == e:
+            continue
+        p_fields = p.split("\t")
+        e_fields = e.split("\t")
+        for col, (pc, ec) in enumerate(zip(p_fields, e_fields), start=1):
+            if pc != ec:
+                pytest.fail(f"line {i}, field {col}: produced {pc!r}, expected {ec!r}")
+        pytest.fail(
+            f"line {i} differs in field count: "
+            f"produced {len(p_fields)}, expected {len(e_fields)}"
+        )
+    assert len(p_lines) == len(e_lines), (
+        f"produced {len(p_lines)} lines, expected {len(e_lines)}"
     )
 
 
 @pytest.mark.parametrize("basename", BASENAMES)
-def test_matches_optimus_ep(basename, inputs, expected):
+def test_matches_expected_output(basename, inputs, expected):
     produced = render(str(inputs / (basename + ".txt")))
     with open(str(expected / (basename + ".tsv")), "r", newline="") as f:
         assert_same_text(produced, f.read())
@@ -95,7 +95,7 @@ def test_field_quoting(value, expected_field):
 
 def test_missing_values_survive_as_none_in_rows(inputs):
     """The interchange format keeps missing (None) distinct from empty ("")."""
-    columns, rows = read_text_file(str(inputs / "ANT_Practice_mouse_play-1-1.txt"))
+    _, rows = read_text_file(str(inputs / "ANT_Practice_mouse_play-1-1.txt"))
     values = [v for row in rows for v in row.values()]
     assert any(v is None for v in values)
     assert any(v == "" for v in values)

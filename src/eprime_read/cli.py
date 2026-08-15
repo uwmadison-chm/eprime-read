@@ -1,10 +1,16 @@
 """Command-line conversion of E-Prime files to tab-delimited output."""
 
 import argparse
+import os
+import signal
 import sys
 
 from .reader import read
 from .tabwriter import write_tabfile
+
+# What a shell reports when a process dies of SIGPIPE. Windows has no SIGPIPE,
+# but it can still break a pipe, so fall back to the usual number.
+EPIPE_EXIT = 128 + int(getattr(signal, "SIGPIPE", 13))
 
 
 def build_parser():
@@ -32,6 +38,27 @@ def build_parser():
     return parser
 
 
+def write_to_stdout(columns, rows):
+    """Write to stdout, exiting quietly if the reader hangs up.
+
+    `eprime2tab big.edat | head` closes the pipe long before we are done
+    writing. Output is buffered, so the resulting EPIPE can surface either
+    mid-write or on the final flush; both are inside the try. Repointing
+    stdout at the null device stops the interpreter from retrying the flush
+    on the way out and printing "Exception ignored" to stderr.
+    """
+    try:
+        write_tabfile(sys.stdout, columns, rows)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (AttributeError, OSError, ValueError):
+            pass  # Not a real file descriptor; nothing left to silence.
+        return EPIPE_EXIT
+    return 0
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
 
@@ -46,8 +73,11 @@ def main(argv=None):
     for path in args.files:
         try:
             file_columns, rows = read(path, columns=columns, force=args.force)
-        except Exception as e:
-            sys.stderr.write("%s: %s\n" % (path, e))
+        # A damaged file can fail in any number of ways down in the decoders.
+        # This is the CLI boundary, so turn all of them into one line of advice
+        # rather than a traceback.
+        except Exception as e:  # noqa: BLE001
+            sys.stderr.write(f"{path}: {e}\n")
             sys.stderr.write("Use --force to try processing anyhow\n")
             return 1
         for col in file_columns:
@@ -59,9 +89,8 @@ def main(argv=None):
     if args.outfile:
         with open(args.outfile, "w", newline="") as out:
             write_tabfile(out, merged_columns, all_rows)
-    else:
-        write_tabfile(sys.stdout, merged_columns, all_rows)
-    return 0
+        return 0
+    return write_to_stdout(merged_columns, all_rows)
 
 
 if __name__ == "__main__":
