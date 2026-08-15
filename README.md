@@ -1,4 +1,7 @@
 # eprime_reader
+
+[![CI](https://github.com/uwmadison-chm/eprime_reader/actions/workflows/ci.yml/badge.svg)](https://github.com/uwmadison-chm/eprime_reader/actions/workflows/ci.yml)
+
 Readers for files written by PST's E-Prime software
 
 A python library that turns E-Prime's binary data files and nested .txt log
@@ -55,6 +58,12 @@ just --list       # everything else
 
 Every recipe goes through `uv run`, which syncs the environment from `uv.lock`
 on demand, so no virtualenv needs to be active.
+
+CI runs those same recipes on every push to `main` and every pull request:
+`just check` once on the pinned interpreter, and `just test` across 3.9 through
+3.13. It also runs `uv lock --check`, which fails if `pyproject.toml` and
+`uv.lock` have drifted apart — that one is CI-only, because locally uv simply
+relocks. A green checkout should therefore mean a green build.
 
 The interpreter is pinned in `.python-version`. That pin is load-bearing rather
 than cosmetic: `uv.lock` resolves a different pytest below Python 3.10, ty reads

@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch supersedes whatever is still running.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, format and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Exact tag, not a floating major: setup-uv publishes no v10 tag, only
+      # v10.0.1 and friends. actions/checkout does publish v7, hence the mix.
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          enable-cache: true
+
+      # Catches pyproject.toml and uv.lock drifting apart. Kept out of the
+      # justfile because it wants the network, while locally uv just relocks.
+      - name: Check the lockfile is current
+        run: uv lock --check
+
+      # The same recipe developers run, so CI cannot disagree with a clean
+      # local checkout. Uses the interpreter pinned in .python-version.
+      - name: Lint, format and types
+        run: uv run just check
+
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every version requires-python claims, matching `just test-all`.
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    env:
+      # Overrides the .python-version pin, and carries through `just test`
+      # into the `uv run pytest` inside it.
+      UV_PYTHON: ${{ matrix.python-version }}
+    steps:
+      - uses: actions/checkout@v7
+      # Exact tag, not a floating major: setup-uv publishes no v10 tag, only
+      # v10.0.1 and friends. actions/checkout does publish v7, hence the mix.
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          enable-cache: true
+      - name: Run the test suite
+        run: uv run just test
