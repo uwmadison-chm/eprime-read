@@ -17,9 +17,9 @@ Every sample, across all three generations, has the same stream layout:
 | `stream_levels`        | Level descriptors (Block, Trial, …)              |
 | `stream_index`         | Session identity (subject, session, experiment)  |
 | `stream_variables`     | Declared variable names                          |
-| `stream_recordformat`  | **unknown** — presumably maps records to fields  |
+| `stream_recordformat`  | Field lists, one per record format               |
 | `stream_annotations`   | Empty except in `.edat3`                         |
-| `1/stream_data`        | The trial payload — **partly decoded**           |
+| `1/stream_data`        | The record tree — the actual logged data         |
 | `1/stream_annotations` | Empty in every sample                            |
 
 The `1` storage is presumably the session number; `stream_index` reports one
@@ -54,8 +54,16 @@ Each object begins with a 16-bit tag:
 | `0x8000 \| n`    | an object of already-described class `n`    |
 | anything else    | back-reference to an already-written object |
 
-Classes are numbered from 1 in order of first description. So the first
-`CDataValue` is written in full and every later one is just `01 80`.
+Indices come from **one store shared by classes and objects**, numbered from 1
+in the order each is first written. Every object read consumes an index
+alongside the classes. This is the single easiest thing to get wrong: in a
+typical stream `CDataValue` is class 1, the session record's 106 values take
+indices 2 through 107, and the `CDataRecord` class described next lands at
+**108** — so it is referenced as `6C 80`, not `02 80`. Counting only classes
+desynchronizes the stream at the first record boundary.
+
+MFC escapes to a 32-bit index via `0x7FFF` once one no longer fits in the
+15-bit field. No sample here is large enough to hit that, but it is handled.
 
 ### Dates
 
@@ -91,22 +99,73 @@ The 52-byte size is consistent across all three generations; every sample
 decodes with exactly zero trailing bytes, which is good evidence it is right.
 Names line up with the columns of the paired text export.
 
-## Not yet decoded
+### `stream_recordformat`
+
+`u16` count, then that many entries of:
+
+    u16 selector         repeats the selector below
+    class tag            CRecordFormatDescriptor
+    u32 selector         what a record in stream_data cites
+    u32 level            1 = Session, 2 = Block, 3 = Trial, …
+    u16 field count
+    field names          that many strings
+
+**A level can have several formats.** An experiment with two trial lists logs
+different fields for each, so a record's *selector* — not its level — decides
+how to read it. The SRT samples declare 13 formats at level 2. The two plain
+`.edat` samples have exactly one format per level, which makes them by far the
+easiest place to work the format out.
+
+Selectors happen to count down (3, 2, 1) while levels count up, so they are
+easy to mistake for each other on a three-level file. They are not related.
 
 ### `1/stream_data`
 
-The header decodes: `u32`, `u32` subject, string experiment name, `u32`, an OLE
-Automation date, then a run of zeros and a few counts. After that comes a long
-run of `CDataValue` objects, each a `u16` type code (4 = string, in every case
-seen so far) plus a `CString`.
+A header, then a single root record holding the whole tree:
 
-What is missing is the framing that turns that flat run of values into rows:
-which value belongs to which variable, and where each log frame starts, ends,
-and sits in the level hierarchy. `stream_recordformat` is the obvious candidate
-and has not been looked at yet.
+    u32
+    u32 subject          repeated from stream_index
+    string               experiment name
+    u32
+    f64                  session start, an OLE Automation date
+    28 zero bytes
+    root record
 
-Until that is worked out, `read_edat_file` raises `NotImplementedError` rather
-than returning a plausible-looking guess.
+Each record is:
+
+    u32 record id
+    u32 group id         not the parent's record id; meaning unclear
+    u32 selector         indexes stream_recordformat
+    u16 field count      must equal the format's field count
+    values               one CDataValue per field, in the format's field order:
+                         a u16 type code (4 = string everywhere so far)
+                         followed by a CString
+    u32 child list count
+      per list: u16 record count, then that many CDataRecord objects
+
+A leaf has a child list count of zero, and **no record count follows** — that
+trailing `u16` is only present when there is at least one list. Reading it
+unconditionally desynchronizes at the first leaf.
+
+Nesting comes from this containment structure, not from the group id. Walking
+the tree post-order — children before parents — reproduces the order frames
+appear in the text export, which is what makes the two readers agree on column
+discovery order and on the per-level counters.
+
+### Fields that are not in the records
+
+`ExperimentName`, `Subject` and `Session` are in `stream_index`, not in the
+record data, though the text export carries them as ordinary session-level
+columns. The binary reader adds them back at the front of the session record.
+The text export instead places them wherever E-Prime logged them, which varies
+per experiment, so column *order* differs by those three; the column set and
+every value agree.
+
+## Verification
+
+For seven of the eight samples the binary reader and the text reader produce
+the same column set, the same row count, and identical values in every cell.
+The eighth is the mispaired stroop file below.
 
 ## Sample data notes
 

@@ -15,7 +15,11 @@ Objects (CArchive::ReadObject)
         0x8000 | index    an object of an already-seen class
         anything else     a back-reference to an already-seen object
 
-Classes are numbered in the order they are first described, starting at 1.
+Indices come from a single store shared by classes *and* objects, numbered
+from 1 in the order each is first written. Every object read consumes an index
+alongside the classes, so in a typical E-Prime stream CDataValue is class 1, its
+first 106 objects take 2 through 107, and the CDataRecord class that follows
+lands at 108. Counting only classes desynchronizes the stream immediately.
 """
 
 import struct
@@ -25,6 +29,11 @@ UNICODE_MARKER = b"\xff\xfe\xff"
 NULL_TAG = 0x0000
 NEW_CLASS_TAG = 0xFFFF
 CLASS_TAG_BIT = 0x8000
+# MFC escapes to a 32-bit index once one won't fit in the 15-bit field.
+BIG_OBJECT_TAG = 0x7FFF
+
+# Placeholder occupying a slot in the store for an object we don't retain.
+OBJECT = object()
 
 # E-Prime's pre-Unicode files use the Windows ANSI code page.
 ANSI_ENCODING = "cp1252"
@@ -54,8 +63,8 @@ class ArchiveReader:
         self.data = data
         self.pos = 0
         self.ansi_encoding = ansi_encoding
-        # Class 0 is unused; MFC numbers described classes from 1.
-        self.classes = [None]
+        # One store for classes and objects alike; index 0 is unused.
+        self.store = [None]
 
     # -- low level ---------------------------------------------------------
 
@@ -115,7 +124,8 @@ class ArchiveReader:
         """Read an object tag, returning (kind, value).
 
         kind is one of "null", "class", or "backref". For "class" the value is
-        a ClassRef; for "backref" it is the referenced object index.
+        a ClassRef naming the class of the object that follows; for "backref"
+        it is the index of an object written earlier.
         """
         tag = self.read_u16()
         if tag == NULL_TAG:
@@ -125,16 +135,23 @@ class ArchiveReader:
             name_length = self.read_u16()
             name = self._take(name_length).decode("ascii", errors="replace")
             ref = ClassRef(name, schema)
-            self.classes.append(ref)
+            self.store.append(ref)  # the class
+            self.store.append(OBJECT)  # the object described by it
             return "class", ref
         if tag & CLASS_TAG_BIT:
             index = tag & ~CLASS_TAG_BIT
-            if index >= len(self.classes):
+            if index == BIG_OBJECT_TAG:
+                index = self.read_u32()
+            if index >= len(self.store) or not isinstance(self.store[index], ClassRef):
                 raise MfcError(
-                    "class index %d at offset %d was never described"
+                    "index %d at offset %d does not name a class"
                     % (index, self.pos - 2)
                 )
-            return "class", self.classes[index]
+            ref = self.store[index]
+            self.store.append(OBJECT)
+            return "class", ref
+        if tag == BIG_OBJECT_TAG:
+            return "backref", self.read_u32()
         return "backref", tag
 
     def read_class(self):

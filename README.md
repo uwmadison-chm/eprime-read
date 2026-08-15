@@ -9,8 +9,11 @@ files into delimited files or a list of dicts.
 * **.txt log files — working.** Output is byte-for-byte identical to the
   [optimus-ep](https://github.com/uwmadison-chm/optimus-ep) Ruby library, whose
   output is verified against E-DataAid.
-* **.edat / .edat2 / .edat3 — in progress.** The container and metadata streams
-  decode; the trial payload does not yet. See [docs/FORMAT.md](docs/FORMAT.md).
+* **.edat / .edat2 / .edat3 — working.** For seven of the eight sample files the
+  binary reader and the text reader produce the same columns, the same rows, and
+  identical values in every cell. (The eighth pair is two different sessions; see
+  [docs/FORMAT.md](docs/FORMAT.md).) All three generations share a structure, so
+  one reader covers them.
 
 A Kaitai grammar was considered and dropped. The files turned out to be OLE2
 compound documents holding MFC `CArchive` streams, whose stateful class registry
@@ -21,14 +24,17 @@ simpler.
 
 ```sh
 uv sync
-uv run eprime2tab sample_files/stroop_scanner-1-1.txt      # to stdout
-uv run eprime2tab -o out.tsv sample_files/*.txt            # merged
+uv run eprime2tab sample_files/PainPracticeRegression-13-1.edat   # to stdout
+uv run eprime2tab -o out.tsv sample_files/*.edat3                 # merged
 ```
 
 ```python
 from eprime_read import read
-columns, rows = read("sample_files/stroop_scanner-1-1.txt")
+columns, rows = read("sample_files/PainPracticeRegression-13-1.edat")
 ```
+
+`read` dispatches on the extension, so binary files and text exports go through
+the same call and come back in the same shape.
 
 `rows` is a list of dicts keyed by column name. A value is `None` when the
 column does not apply at that row's level, and `""` when it was logged empty.

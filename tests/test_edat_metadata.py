@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+from eprime_read import read_text_file
 from eprime_read.edat import EdatFile, read_edat_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,7 +102,72 @@ def test_level_names_match_text_export(edat):
     assert names[1:] == declared[: len(names) - 1]
 
 
-def test_reading_trial_data_is_not_implemented_yet():
-    path = os.path.join(SAMPLES, BINARIES[0])
-    with pytest.raises(NotImplementedError):
-        read_edat_file(path)
+def test_a_level_may_have_several_formats():
+    """Levels are not one-to-one with formats, so records cite a selector.
+
+    The SRT experiments declare 13 different formats at level 2.
+    """
+    path = os.path.join(SAMPLES, "SRT-implicit learning_sequence_A-1-1.edat3")
+    with EdatFile(path) as f:
+        at_level_2 = [fmt for fmt in f.formats.values() if fmt.level == 2]
+    assert len(at_level_2) > 1
+    assert len({tuple(fmt.fields) for fmt in at_level_2}) > 1
+
+
+def test_record_formats_cover_every_level(edat):
+    levels = {fmt.level for fmt in edat.formats.values()}
+    assert levels == {lv.number for lv in edat.levels} | {1}
+
+
+def test_record_tree_is_consistent(edat):
+    root = edat.records()
+    assert root.level == 1
+    records = list(root.walk())
+    assert records
+    for record in records:
+        fmt = edat.formats[record.selector]
+        assert record.level == fmt.level
+        assert set(record.values) == set(fmt.fields)
+    # Children always sit one or more levels deeper than their parent.
+    for record in records:
+        for child in record.children:
+            assert child.level > record.level
+
+
+@pytest.mark.parametrize("basename", [os.path.splitext(b)[0] for b in BINARIES])
+def test_binary_matches_text_export(basename):
+    """The binary and its .txt partner should carry the same data."""
+    if basename in MISPAIRED:
+        pytest.skip("%s: binary and text export are different sessions" % basename)
+    binary = next(
+        os.path.join(SAMPLES, b) for b in BINARIES if b.startswith(basename + ".")
+    )
+    binary_columns, binary_rows = read_edat_file(binary)
+    text_columns, text_rows = read_text_file(os.path.join(SAMPLES, basename + ".txt"))
+
+    assert set(binary_columns) == set(text_columns)
+    assert len(binary_rows) == len(text_rows)
+    for i, (b, t) in enumerate(zip(binary_rows, text_rows)):
+        for column in text_columns:
+            assert b.get(column) == t.get(column), "row %d, column %s" % (i, column)
+
+
+@pytest.mark.parametrize("basename", [os.path.splitext(b)[0] for b in BINARIES])
+def test_column_order_matches_text_apart_from_reinserted_fields(basename):
+    """Order agrees once the fields E-Prime stores outside the records are set aside.
+
+    ExperimentName, Subject and Session live in stream_index rather than in the
+    record data. The text export puts them wherever E-Prime logged them, which
+    varies per experiment, so the binary reader puts them first instead.
+    """
+    if basename in MISPAIRED:
+        pytest.skip("%s: binary and text export are different sessions" % basename)
+    binary = next(
+        os.path.join(SAMPLES, b) for b in BINARIES if b.startswith(basename + ".")
+    )
+    reinserted = {"ExperimentName", "Subject", "Session"}
+    binary_columns, _ = read_edat_file(binary)
+    text_columns, _ = read_text_file(os.path.join(SAMPLES, basename + ".txt"))
+    assert [c for c in binary_columns if c not in reinserted] == [
+        c for c in text_columns if c not in reinserted
+    ]
