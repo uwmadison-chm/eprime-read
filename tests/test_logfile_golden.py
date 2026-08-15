@@ -1,9 +1,9 @@
-"""Byte-for-byte comparison against expectations derived from optimus-ep.
+"""Byte-for-byte comparison against the expectations in tests/data/expected.
 
-The files in tests/data/expected started life as optimus-ep output, whose
-content is verified against E-DataAid, and were then rewritten through Python's
-csv module so the quoting is standard rather than Ruby-specific. See
-tools/gen_golden.rb and tools/normalize_golden.py for how to regenerate them.
+Those files started life as optimus-ep output, whose content is verified
+against E-DataAid, and were rewritten through Python's csv module so the
+quoting is standard rather than Ruby-specific. They are checked in as plain
+fixtures now, so a diff here means the reader changed what it reads.
 """
 
 import csv
@@ -52,7 +52,7 @@ def assert_same_text(produced, expected):
 
 
 @pytest.mark.parametrize("basename", BASENAMES)
-def test_matches_optimus_ep(basename, inputs, expected):
+def test_matches_expected_output(basename, inputs, expected):
     produced = render(str(inputs / (basename + ".txt")))
     with open(str(expected / (basename + ".tsv")), "r", newline="") as f:
         assert_same_text(produced, f.read())
@@ -95,7 +95,7 @@ def test_field_quoting(value, expected_field):
 
 def test_missing_values_survive_as_none_in_rows(inputs):
     """The interchange format keeps missing (None) distinct from empty ("")."""
-    columns, rows = read_text_file(str(inputs / "ANT_Practice_mouse_play-1-1.txt"))
+    _, rows = read_text_file(str(inputs / "ANT_Practice_mouse_play-1-1.txt"))
     values = [v for row in rows for v in row.values()]
     assert any(v is None for v in values)
     assert any(v == "" for v in values)
