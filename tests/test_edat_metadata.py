@@ -11,7 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INPUTS = os.path.join(HERE, "data", "inputs")
 
 BINARIES = sorted(
-    f for f in os.listdir(INPUTS) if os.path.splitext(f)[1] in (".edat", ".edat2", ".edat3")
+    f
+    for f in os.listdir(INPUTS)
+    if os.path.splitext(f)[1] in (".edat", ".edat2", ".edat3")
 )
 
 EXPECTED_STREAMS = {
@@ -72,7 +74,11 @@ def test_variable_names_appear_in_text_export(edat):
     stem = os.path.splitext(os.path.basename(edat.path))[0]
     with open(os.path.join(INPUTS, stem + ".txt"), "rb") as f:
         raw = f.read()
-    text = raw[2:].decode("utf-16-le") if raw.startswith(b"\xff\xfe") else raw.decode("cp1252")
+    text = (
+        raw[2:].decode("utf-16-le")
+        if raw.startswith(b"\xff\xfe")
+        else raw.decode("cp1252")
+    )
     missing = [v.name for v in edat.variables if v.name not in text]
     assert missing == []
 
@@ -81,7 +87,11 @@ def test_level_names_match_text_export(edat):
     stem = os.path.splitext(os.path.basename(edat.path))[0]
     with open(os.path.join(INPUTS, stem + ".txt"), "rb") as f:
         raw = f.read()
-    text = raw[2:].decode("utf-16-le") if raw.startswith(b"\xff\xfe") else raw.decode("cp1252")
+    text = (
+        raw[2:].decode("utf-16-le")
+        if raw.startswith(b"\xff\xfe")
+        else raw.decode("cp1252")
+    )
     declared = [
         line.strip().split(": ", 1)[1]
         for line in text.split("\n")

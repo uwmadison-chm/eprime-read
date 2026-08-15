@@ -29,6 +29,7 @@ uv run eprime2tab -o out.tsv tests/data/inputs/*.edat3                 # merged
 
 ```python
 from eprime_read import read
+
 columns, rows = read("tests/data/inputs/PainPracticeRegression-13-1.edat")
 ```
 

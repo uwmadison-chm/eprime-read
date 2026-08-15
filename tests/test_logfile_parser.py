@@ -62,7 +62,7 @@ def test_force_reports_what_it_managed_to_read():
 
 
 def test_valueless_header_line_leaves_the_level_unnamed():
-    """"LevelName" with no value should not name a level None."""
+    """A LevelName line with no value should not name a level None."""
     parser = LogfileParser("*** Header Start ***\nLevelName\n*** Header End ***\n")
     parser._read_levels()
     assert parser.levels == ["", ""]

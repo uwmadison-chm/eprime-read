@@ -54,7 +54,7 @@ def dump_variables(data, limit=12):
             cls = r.read_class()
             name = r.read_string()
             tail = r._take(min(48, r.remaining))
-            print(f'    {cls.name:<20} {name:<24} {tail.hex(" ")}')
+            print(f"    {cls.name:<20} {name:<24} {tail.hex(' ')}")
         # Desyncing is the normal outcome while a stream is still being worked
         # out; report where it stopped and keep the tool usable.
         except Exception as e:  # noqa: BLE001
