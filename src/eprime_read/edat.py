@@ -29,7 +29,7 @@ class Level:
         self.number = number
 
     def __repr__(self):
-        return "Level(%r, %r)" % (self.name, self.number)
+        return f"Level({self.name!r}, {self.number!r})"
 
 
 class Session:
@@ -42,10 +42,9 @@ class Session:
         self.guid = guid
 
     def __repr__(self):
-        return "Session(subject=%r, session=%r, experiment=%r)" % (
-            self.subject,
-            self.session,
-            self.experiment,
+        return (
+            f"Session(subject={self.subject!r}, session={self.session!r}, "
+            f"experiment={self.experiment!r})"
         )
 
 
@@ -60,7 +59,7 @@ class Variable:
         self.block = block
 
     def __repr__(self):
-        return "Variable(%r)" % (self.name,)
+        return f"Variable({self.name!r})"
 
 
 class RecordFormat:
@@ -74,7 +73,7 @@ class RecordFormat:
         self.fields = fields
 
     def __repr__(self):
-        return "RecordFormat(level=%r, %d fields)" % (self.level, len(self.fields))
+        return f"RecordFormat(level={self.level!r}, {len(self.fields)} fields)"
 
 
 class Record:
@@ -105,10 +104,9 @@ class Record:
                 yield node
 
     def __repr__(self):
-        return "Record(level=%r, id=%r, %d children)" % (
-            self.level,
-            self.record_id,
-            len(self.children),
+        return (
+            f"Record(level={self.level!r}, id={self.record_id!r}, "
+            f"{len(self.children)} children)"
         )
 
 
@@ -191,8 +189,8 @@ def read_data(data, formats):
         fmt = formats[selector]
         if count != len(fmt.fields):
             raise MfcError(
-                "record cites format %d with %d fields, but it declares %d"
-                % (selector, count, len(fmt.fields))
+                f"record cites format {selector} with {count} fields, "
+                f"but it declares {len(fmt.fields)}"
             )
         values = {}
         for name in fmt.fields:
@@ -209,7 +207,7 @@ def read_data(data, formats):
 
     root = read_record()
     if r.remaining:
-        raise MfcError("%d bytes left after the record tree" % r.remaining)
+        raise MfcError(f"{r.remaining} bytes left after the record tree")
     return root
 
 

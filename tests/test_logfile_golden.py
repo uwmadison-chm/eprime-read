@@ -35,19 +35,19 @@ def assert_same_text(produced, expected):
     p_lines = produced.split("\n")
     e_lines = expected.split("\n")
     for i, (p, e) in enumerate(zip(p_lines, e_lines), start=1):
-        if p != e:
-            for col, (pc, ec) in enumerate(zip(p.split("\t"), e.split("\t")), start=1):
-                if pc != ec:
-                    pytest.fail(
-                        "line %d, field %d: produced %r, expected %r" % (i, col, pc, ec)
-                    )
-            pytest.fail(
-                "line %d differs in field count: produced %d, expected %d"
-                % (i, len(p.split("\t")), len(e.split("\t")))
-            )
-    assert len(p_lines) == len(e_lines), "produced %d lines, expected %d" % (
-        len(p_lines),
-        len(e_lines),
+        if p == e:
+            continue
+        p_fields = p.split("\t")
+        e_fields = e.split("\t")
+        for col, (pc, ec) in enumerate(zip(p_fields, e_fields), start=1):
+            if pc != ec:
+                pytest.fail(f"line {i}, field {col}: produced {pc!r}, expected {ec!r}")
+        pytest.fail(
+            f"line {i} differs in field count: "
+            f"produced {len(p_fields)}, expected {len(e_fields)}"
+        )
+    assert len(p_lines) == len(e_lines), (
+        f"produced {len(p_lines)} lines, expected {len(e_lines)}"
     )
 
 

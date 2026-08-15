@@ -42,10 +42,10 @@ class Column:
         return hash(str(self))
 
     def __str__(self):
-        return "%s[%s]" % (self.name, self.level)
+        return f"{self.name}[{self.level}]"
 
     def __repr__(self):
-        return "Column(%r, %r)" % (self.name, self.level)
+        return f"Column({self.name!r}, {self.level!r})"
 
 
 class Frame:
@@ -97,7 +97,7 @@ class ColumnList:
     def store(self, col):
         if col.level >= len(self.levels) or col.level < 1:
             raise IndexError(
-                "Level %s must be between 1 and %s" % (col.level, len(self.levels) - 1)
+                f"Level {col.level} must be between 1 and {len(self.levels) - 1}"
             )
         if col in self._seen:
             return
@@ -117,7 +117,7 @@ class ColumnList:
             if self._name_uses[col.name] == 1:
                 name = col.name
             else:
-                name = "%s[%s]" % (col.name, self.levels[col.level])
+                name = f"{col.name}[{self.levels[col.level]}]"
             out.append((name, col))
         return out
 

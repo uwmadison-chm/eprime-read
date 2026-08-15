@@ -74,7 +74,7 @@ def main(argv=None):
         try:
             file_columns, rows = read(path, columns=columns, force=args.force)
         except Exception as e:
-            sys.stderr.write("%s: %s\n" % (path, e))
+            sys.stderr.write(f"{path}: {e}\n")
             sys.stderr.write("Use --force to try processing anyhow\n")
             return 1
         for col in file_columns:

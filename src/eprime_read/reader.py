@@ -27,7 +27,7 @@ def read_text_file(path, columns=None, force=False):
     with open(path, "rb") as f:
         text = decode_text(f.read())
     if not LogfileParser.can_parse(text):
-        raise UnknownTypeError("Not an E-Prime log file: %s" % path)
+        raise UnknownTypeError(f"Not an E-Prime log file: {path}")
     parser = LogfileParser(text, columns=columns, force=force)
     return parser.to_rows()
 

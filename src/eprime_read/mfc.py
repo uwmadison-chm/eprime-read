@@ -53,7 +53,7 @@ class ClassRef:
         self.schema = schema
 
     def __repr__(self):
-        return "ClassRef(%r, schema=%r)" % (self.name, self.schema)
+        return f"ClassRef({self.name!r}, schema={self.schema!r})"
 
 
 class ArchiveReader:
@@ -78,8 +78,7 @@ class ArchiveReader:
     def _take(self, n):
         if self.pos + n > len(self.data):
             raise MfcError(
-                "wanted %d bytes at offset %d, only %d remain"
-                % (n, self.pos, self.remaining)
+                f"wanted {n} bytes at offset {self.pos}, only {self.remaining} remain"
             )
         chunk = self.data[self.pos : self.pos + n]
         self.pos += n
@@ -144,8 +143,7 @@ class ArchiveReader:
                 index = self.read_u32()
             if index >= len(self.store) or not isinstance(self.store[index], ClassRef):
                 raise MfcError(
-                    "index %d at offset %d does not name a class"
-                    % (index, self.pos - 2)
+                    f"index {index} at offset {self.pos - 2} does not name a class"
                 )
             ref = self.store[index]
             self.store.append(OBJECT)
@@ -158,5 +156,5 @@ class ArchiveReader:
         """Read an object tag that is expected to name a class."""
         kind, value = self.read_class_tag()
         if kind != "class":
-            raise MfcError("expected a class tag at offset %d, got %s" % (self.pos, kind))
+            raise MfcError(f"expected a class tag at offset {self.pos}, got {kind}")
         return value

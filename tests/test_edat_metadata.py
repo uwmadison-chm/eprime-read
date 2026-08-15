@@ -137,7 +137,7 @@ def test_binary_matches_text_export(basename):
     assert len(binary_rows) == len(text_rows)
     for i, (b, t) in enumerate(zip(binary_rows, text_rows)):
         for column in text_columns:
-            assert b.get(column) == t.get(column), "row %d, column %s" % (i, column)
+            assert b.get(column) == t.get(column), f"row {i}, column {column}"
 
 
 @pytest.mark.parametrize("basename", [os.path.splitext(b)[0] for b in BINARIES])
