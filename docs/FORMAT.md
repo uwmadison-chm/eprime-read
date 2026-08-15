@@ -1,7 +1,7 @@
 # E-Prime binary file format notes
 
 Working notes on `.edat`, `.edat2`, and `.edat3`, from the sample files in
-`sample_files/`. Anything marked **unknown** has not been worked out yet.
+`tests/data/inputs/`. Anything marked **unknown** has not been worked out yet.
 
 ## Container
 

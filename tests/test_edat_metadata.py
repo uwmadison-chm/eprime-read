@@ -8,10 +8,10 @@ from eprime_read import read_text_file
 from eprime_read.edat import EdatFile, read_edat_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SAMPLES = os.path.join(os.path.dirname(HERE), "sample_files")
+INPUTS = os.path.join(HERE, "data", "inputs")
 
 BINARIES = sorted(
-    f for f in os.listdir(SAMPLES) if os.path.splitext(f)[1] in (".edat", ".edat2", ".edat3")
+    f for f in os.listdir(INPUTS) if os.path.splitext(f)[1] in (".edat", ".edat2", ".edat3")
 )
 
 EXPECTED_STREAMS = {
@@ -29,7 +29,7 @@ EXPECTED_STREAMS = {
 
 @pytest.fixture(params=BINARIES)
 def edat(request):
-    with EdatFile(os.path.join(SAMPLES, request.param)) as f:
+    with EdatFile(os.path.join(INPUTS, request.param)) as f:
         yield f
 
 
@@ -67,20 +67,10 @@ def test_variables_decode_completely(edat):
     assert any(v.name == "RandomSeed" for v in edat.variables)
 
 
-# stroop_scanner-1-1.edat2 and stroop_scanner-1-1.txt are not the same run.
-# The binary's session timestamp is 2014-09-10 13:08:44 and it holds a full
-# session; the text export is from 2016-08-17 11:33:19 and contains only three
-# log frames. They share an experiment name and subject/session numbering, which
-# is why the basenames collide.
-MISPAIRED = {"stroop_scanner-1-1"}
-
-
 def test_variable_names_appear_in_text_export(edat):
     """Variable names should line up with the columns of the paired .txt file."""
     stem = os.path.splitext(os.path.basename(edat.path))[0]
-    if stem in MISPAIRED:
-        pytest.skip("%s: binary and text export are different sessions" % stem)
-    with open(os.path.join(SAMPLES, stem + ".txt"), "rb") as f:
+    with open(os.path.join(INPUTS, stem + ".txt"), "rb") as f:
         raw = f.read()
     text = raw[2:].decode("utf-16-le") if raw.startswith(b"\xff\xfe") else raw.decode("cp1252")
     missing = [v.name for v in edat.variables if v.name not in text]
@@ -89,7 +79,7 @@ def test_variable_names_appear_in_text_export(edat):
 
 def test_level_names_match_text_export(edat):
     stem = os.path.splitext(os.path.basename(edat.path))[0]
-    with open(os.path.join(SAMPLES, stem + ".txt"), "rb") as f:
+    with open(os.path.join(INPUTS, stem + ".txt"), "rb") as f:
         raw = f.read()
     text = raw[2:].decode("utf-16-le") if raw.startswith(b"\xff\xfe") else raw.decode("cp1252")
     declared = [
@@ -107,7 +97,7 @@ def test_a_level_may_have_several_formats():
 
     The SRT experiments declare 13 different formats at level 2.
     """
-    path = os.path.join(SAMPLES, "SRT-implicit learning_sequence_A-1-1.edat3")
+    path = os.path.join(INPUTS, "SRT-implicit learning_sequence_A-1-1.edat3")
     with EdatFile(path) as f:
         at_level_2 = [fmt for fmt in f.formats.values() if fmt.level == 2]
     assert len(at_level_2) > 1
@@ -137,13 +127,11 @@ def test_record_tree_is_consistent(edat):
 @pytest.mark.parametrize("basename", [os.path.splitext(b)[0] for b in BINARIES])
 def test_binary_matches_text_export(basename):
     """The binary and its .txt partner should carry the same data."""
-    if basename in MISPAIRED:
-        pytest.skip("%s: binary and text export are different sessions" % basename)
     binary = next(
-        os.path.join(SAMPLES, b) for b in BINARIES if b.startswith(basename + ".")
+        os.path.join(INPUTS, b) for b in BINARIES if b.startswith(basename + ".")
     )
     binary_columns, binary_rows = read_edat_file(binary)
-    text_columns, text_rows = read_text_file(os.path.join(SAMPLES, basename + ".txt"))
+    text_columns, text_rows = read_text_file(os.path.join(INPUTS, basename + ".txt"))
 
     assert set(binary_columns) == set(text_columns)
     assert len(binary_rows) == len(text_rows)
@@ -160,14 +148,12 @@ def test_column_order_matches_text_apart_from_reinserted_fields(basename):
     record data. The text export puts them wherever E-Prime logged them, which
     varies per experiment, so the binary reader puts them first instead.
     """
-    if basename in MISPAIRED:
-        pytest.skip("%s: binary and text export are different sessions" % basename)
     binary = next(
-        os.path.join(SAMPLES, b) for b in BINARIES if b.startswith(basename + ".")
+        os.path.join(INPUTS, b) for b in BINARIES if b.startswith(basename + ".")
     )
     reinserted = {"ExperimentName", "Subject", "Session"}
     binary_columns, _ = read_edat_file(binary)
-    text_columns, _ = read_text_file(os.path.join(SAMPLES, basename + ".txt"))
+    text_columns, _ = read_text_file(os.path.join(INPUTS, basename + ".txt"))
     assert [c for c in binary_columns if c not in reinserted] == [
         c for c in text_columns if c not in reinserted
     ]
