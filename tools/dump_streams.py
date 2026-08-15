@@ -2,7 +2,7 @@
 
 Not part of the library -- this is the scratchpad used to work out the format.
 
-    uv run python tools/dump_streams.py sample_files/foo.edat2 [stream]
+    uv run python tools/dump_streams.py tests/data/inputs/foo.edat2 [stream]
 """
 
 import sys

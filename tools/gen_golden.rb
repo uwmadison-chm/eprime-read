@@ -1,5 +1,7 @@
 #!/usr/bin/env ruby
-# Generates golden tab-delimited output from optimus-ep for a .txt logfile.
+# Generates reference tab-delimited output from optimus-ep for a .txt logfile.
+# Run the result through tools/normalize_golden.py before checking it in, so
+# the expectation carries standard csv quoting rather than Ruby CSV's.
 # Ruby 3 compat shim: Fixnum was removed in 3.2.
 Fixnum = Integer unless defined?(Fixnum)
 
