@@ -16,7 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # Exact tag, not a floating major: setup-uv publishes no v10 tag, only
+      # v10.0.1 and friends. actions/checkout does publish v7, hence the mix.
+      - uses: astral-sh/setup-uv@v10.0.1
         with:
           enable-cache: true
 
@@ -44,7 +46,9 @@ jobs:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # Exact tag, not a floating major: setup-uv publishes no v10 tag, only
+      # v10.0.1 and friends. actions/checkout does publish v7, hence the mix.
+      - uses: astral-sh/setup-uv@v10.0.1
         with:
           enable-cache: true
       - name: Run the test suite
