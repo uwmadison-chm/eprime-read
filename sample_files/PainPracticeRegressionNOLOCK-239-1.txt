@@ -1,0 +1,469 @@
+*** Header Start ***
+VersionPersist: 1
+LevelName: Session
+LevelName: Block
+LevelName: Trial
+LevelName: SubTrial
+LevelName: LogLevel5
+LevelName: LogLevel6
+LevelName: LogLevel7
+LevelName: LogLevel8
+LevelName: LogLevel9
+LevelName: LogLevel10
+Experiment: PainPracticeRegressionNOLOCK
+SessionDate: 10-05-2010
+SessionTime: 16:37:12
+RandomSeed: -273751707
+Group: 1
+Subject: 239
+Session: 1
+Display.RefreshRate: 60.057
+*** Header End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 1
+		Ratings.Sample: 1
+		yPos: 321
+		IntRating: 10012
+		UnpRating: 10009
+		bothScalesDuration: 25176
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 1
+	Temperature: 45
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 6
+	TrialList.Cycle: 1
+	TrialList.Sample: 1
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 2
+		Ratings.Sample: 2
+		yPos: 321
+		IntRating: 10012
+		UnpRating: 10009
+		bothScalesDuration: 25193
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 2
+	Temperature: 46
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 10
+	TrialList.Cycle: 1
+	TrialList.Sample: 2
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 3
+		Ratings.Sample: 3
+		yPos: 349
+		IntRating: 10011
+		UnpRating: 10008
+		bothScalesDuration: 25027
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 3
+	Temperature: 46
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 7
+	TrialList.Cycle: 1
+	TrialList.Sample: 3
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 4
+		Ratings.Sample: 4
+		yPos: 153
+		IntRating: 10017
+		UnpRating: 10015
+		bothScalesDuration: 25110
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 4
+	Temperature: 49
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 18
+	TrialList.Cycle: 1
+	TrialList.Sample: 4
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 5
+		Ratings.Sample: 5
+		yPos: 237
+		IntRating: 10013
+		UnpRating: 10012
+		bothScalesDuration: 25126
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 5
+	Temperature: 47
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 12
+	TrialList.Cycle: 1
+	TrialList.Sample: 5
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 6
+		Ratings.Sample: 6
+		yPos: 181
+		IntRating: 10015
+		UnpRating: 10014
+		bothScalesDuration: 25059
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 6
+	Temperature: 48
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 16
+	TrialList.Cycle: 1
+	TrialList.Sample: 6
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 7
+		Ratings.Sample: 7
+		yPos: 377
+		IntRating: 10008
+		UnpRating: 10007
+		bothScalesDuration: 25259
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 7
+	Temperature: 44
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 4
+	TrialList.Cycle: 1
+	TrialList.Sample: 7
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 8
+		Ratings.Sample: 8
+		yPos: 377
+		IntRating: 10008
+		UnpRating: 10007
+		bothScalesDuration: 25193
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 8
+	Temperature: 45
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 7
+	TrialList.Cycle: 1
+	TrialList.Sample: 8
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 9
+		Ratings.Sample: 9
+		yPos: 545
+		IntRating: 10003
+		UnpRating: 10001
+		bothScalesDuration: 25110
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 9
+	Temperature: 43
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 1
+	TrialList.Cycle: 1
+	TrialList.Sample: 9
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 10
+		Ratings.Sample: 10
+		yPos: 545
+		IntRating: 10001
+		UnpRating: 10001
+		bothScalesDuration: 25209
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 10
+	Temperature: 43
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 0
+	TrialList.Cycle: 1
+	TrialList.Sample: 10
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 11
+		Ratings.Sample: 11
+		yPos: 97
+		IntRating: 10017
+		UnpRating: 10017
+		bothScalesDuration: 25226
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 11
+	Temperature: 49
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 17
+	TrialList.Cycle: 1
+	TrialList.Sample: 11
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 12
+		Ratings.Sample: 12
+		yPos: 181
+		IntRating: 10015
+		UnpRating: 10014
+		bothScalesDuration: 25209
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 12
+	Temperature: 47
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 13
+	TrialList.Cycle: 1
+	TrialList.Sample: 12
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 13
+		Ratings.Sample: 13
+		yPos: 125
+		IntRating: 10016
+		UnpRating: 10016
+		bothScalesDuration: 25126
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 13
+	Temperature: 48
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 15
+	TrialList.Cycle: 1
+	TrialList.Sample: 13
+	Running: TrialList
+	*** LogFrame End ***
+		Level: 3
+		*** LogFrame Start ***
+		Ratings: 1
+		Procedure: RatingProc
+		Running: Ratings
+		Ratings.Cycle: 14
+		Ratings.Sample: 14
+		yPos: 265
+		IntRating: 10013
+		UnpRating: 10011
+		bothScalesDuration: 25192
+		*** LogFrame End ***
+	Level: 2
+	*** LogFrame Start ***
+	Procedure: TrialProc
+	TrialList: 14
+	Temperature: 44
+	Anticipation: 3000
+	PostTrigFixDur: 12000
+	TestRate: 3
+	TrialList.Cycle: 1
+	TrialList.Sample: 14
+	Running: TrialList
+	*** LogFrame End ***
+Level: 1
+*** LogFrame Start ***
+Experiment: PainPracticeRegressionNOLOCK
+SessionDate: 10-05-2010
+SessionTime: 16:37:12
+RandomSeed: -273751707
+Group: 1
+Subject: 239
+Session: 1
+Display.RefreshRate: 60.057
+bgColor: 135,206,250
+textColor: black
+highlightColor: red
+warnDur: 2000
+practice.OnsetTime: 96918
+RR: 0.783
+slope: 2.11
+intercept: -85.43
+x1: 40.0%
+y1: 37.0%
+tem1: 45
+int1: 12
+unp1: 09
+x2: 50.0%
+y2: 37.0%
+tem2: 46
+int2: 12
+unp2: 09
+x3: 50.0%
+y3: 41.0%
+tem3: 46
+int3: 11
+unp3: 08
+x4: 80.0%
+y4: 17.0%
+tem4: 49
+int4: 17
+unp4: 15
+x5: 60.0%
+y5: 33.0%
+tem5: 47
+int5: 13
+unp5: 12
+x6: 70.0%
+y6: 25.0%
+tem6: 48
+int6: 15
+unp6: 14
+x7: 30.0%
+y7: 53.0%
+tem7: 44
+int7: 08
+unp7: 07
+x8: 40.0%
+y8: 53.0%
+tem8: 45
+int8: 08
+unp8: 07
+x9: 20.0%
+y9: 73.0%
+tem9: 43
+int9: 03
+unp9: 01
+x10: 20.0%
+y10: 81.0%
+tem10: 43
+int10: 01
+unp10: 01
+x11: 80.0%
+y11: 17.0%
+tem11: 49
+int11: 17
+unp11: 17
+x12: 60.0%
+y12: 25.0%
+tem12: 47
+int12: 15
+unp12: 14
+x13: 70.0%
+y13: 21.0%
+tem13: 48
+int13: 16
+unp13: 16
+x14: 30.0%
+y14: 33.0%
+tem14: 44
+int14: 13
+unp14: 11
+meantemp: 46.0
+meanIntR: 11.5
+p11: 45.8
+p12: 46.2
+p13: 46.7
+p14: 47.2
+p15: 47.7
+xf1: 15.0%
+yf1: 68.5%
+xf2: 25.0%
+yf2: 60.1%
+xf3: 35.0%
+yf3: 51.6%
+xf4: 45.0%
+yf4: 43.2%
+xf5: 55.0%
+yf5: 34.8%
+xf6: 65.0%
+yf6: 26.4%
+xf7: 75.0%
+yf7: 17.9%
+xf8: 85.0%
+yf8: 9.5%
+*** LogFrame End ***
