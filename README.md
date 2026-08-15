@@ -41,9 +41,26 @@ column does not apply at that row's level, and `""` when it was logged empty.
 
 ## Development
 
+Tasks run through [just](https://just.systems). It is a dev dependency, so
+`uv run just` works without installing it system-wide.
+
 ```sh
-uv run pytest
+just              # format, check and test -- everything a release should pass
+just format       # rewrite files to the project's formatting
+just check        # lint, formatting and types; changes nothing
+just test -k cli  # run the tests, passing arguments through to pytest
+just test-all     # run the tests on every supported Python version
+just --list       # everything else
 ```
+
+Every recipe goes through `uv run`, which syncs the environment from `uv.lock`
+on demand, so no virtualenv needs to be active.
+
+The interpreter is pinned in `.python-version`. That pin is load-bearing rather
+than cosmetic: `uv.lock` resolves a different pytest below Python 3.10, ty reads
+its annotations differently, and an unpinned `just check` can pass or fail
+depending on which interpreter uv happens to find. `just test-all` covers the
+whole range the package claims to support.
 
 Test data lives in `tests/data`: E-Prime files under `inputs/`, the
 tab-delimited output they should produce under `expected/`.
