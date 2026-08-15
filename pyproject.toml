@@ -27,5 +27,32 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/eprime_read"]
 
+[tool.ruff]
+# Ruff's own defaults, written down so that changing one is a visible diff
+# rather than a surprise. target-version is deliberately absent: ruff infers
+# py39 from project.requires-python above, and duplicating it here would give
+# the minimum Python version two places to disagree.
+line-length = 88
+
+[tool.ruff.lint]
+# The default rule set, unmodified -- nothing added, nothing ignored.
+#
+# It is not spelled out here because ruff's default is curated per rule rather
+# than by prefix (only D419 out of pydocstyle, only E722 and E902 out of
+# pycodestyle, and so on; see https://docs.astral.sh/ruff/default-rules/).
+# Listing prefixes would quietly enable several hundred rules we do not run
+# today, which is the opposite of pinning current behavior.
+#
+# The few deliberate exceptions are `# noqa: <code>` at their call sites, with
+# a comment saying why, so the justification stays next to the code it excuses.
+#
+# Note that `select` must stay unset rather than be written out as `select = []`
+# to mean "the usual ones": an empty list replaces the default set with nothing
+# and every check then trivially passes.
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
