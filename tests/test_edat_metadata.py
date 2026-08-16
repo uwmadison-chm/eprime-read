@@ -1,11 +1,13 @@
 """Checks on the parts of the binary format that are understood so far."""
 
 import os
+import struct
 
 import pytest
 
 from eprime_read import read_text_file
-from eprime_read.edat import EdatFile, read_edat_file
+from eprime_read.edat import MAX_LEVEL, EdatFile, read_edat_file, read_levels
+from eprime_read.mfc import ArchiveReader, MfcError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INPUTS = os.path.join(HERE, "data", "inputs")
@@ -44,6 +46,30 @@ def test_levels_decode(edat):
     for level in edat.levels:
         assert level.name
         assert level.number >= 2  # Session is level 1 and lives outside this stream.
+
+
+def test_absurd_level_number_is_reported_rather_than_allocated(edat):
+    """level_names() pads a list up to the number it is given.
+
+    Before this was bounded, a damaged file claiming level 4294967295 sent the
+    reader allocating until the process died, with no error to explain it.
+    """
+    data = bytearray(edat.ole.openstream("stream_levels").read())
+
+    # Walk to the first level's number field rather than hard-coding an offset,
+    # which differs between the three generations.
+    reader = ArchiveReader(bytes(data))
+    reader.read_u16()
+    reader.read_class()
+    reader.read_string()
+    data[reader.pos : reader.pos + 4] = struct.pack("<I", 0xFFFFFFFF)
+
+    with pytest.raises(MfcError, match="claims number"):
+        read_levels(bytes(data))
+
+
+def test_real_level_numbers_are_within_the_bound(edat):
+    assert all(level.number <= MAX_LEVEL for level in edat.levels)
 
 
 def test_index_decodes_one_session(edat):

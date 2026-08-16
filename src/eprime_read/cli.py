@@ -1,54 +1,111 @@
-"""Command-line conversion of E-Prime files to tab-delimited output."""
+"""Command-line conversion and inspection of E-Prime files."""
 
-import argparse
+import csv
 import os
 import signal
 import sys
+from pathlib import Path
+from typing import Annotated
 
+from cyclopts import App, Parameter
+
+from . import __version__
+from .dump import DEFAULT_HEX_BYTES, DEFAULT_LIMIT, dump_file
 from .reader import read
-from .tabwriter import write_tabfile
 
 # What a shell reports when a process dies of SIGPIPE. Windows has no SIGPIPE,
 # but it can still break a pipe, so fall back to the usual number.
 EPIPE_EXIT = 128 + int(getattr(signal, "SIGPIPE", 13))
 
+# Names for the separators that are painful to type at a shell prompt. A tab is
+# the worst of them: most shells swallow it or complete on it.
+DELIMITER_NAMES = {
+    "tab": "\t",
+    "comma": ",",
+    "semicolon": ";",
+    "pipe": "|",
+    "space": " ",
+}
 
-def build_parser():
-    parser = argparse.ArgumentParser(
-        prog="eprime2tab",
-        description="Convert E-Prime log (.txt) and data (.edat/.edat2/.edat3) "
-        "files to tab-delimited output.",
-    )
-    parser.add_argument("files", nargs="+", metavar="INPUT_FILE")
-    parser.add_argument(
-        "-o", "--outfile", help="File to write. Defaults to standard output."
-    )
-    parser.add_argument(
-        "-c",
-        "--columns",
-        dest="column_file",
-        help="A tab-separated file whose first line gives the output column order.",
-    )
-    parser.add_argument(
-        "-f",
-        "--force",
-        action="store_true",
-        help="Keep processing even when a file appears damaged.",
-    )
-    return parser
+# What a shell leaves behind when someone quotes an escape instead of typing
+# the character, as in `-d '\t'`.
+DELIMITER_ESCAPES = {"\\t": "\t", "\\0": "\0"}
+
+# csv quotes fields containing these, so they cannot also separate them.
+UNUSABLE_DELIMITERS = '"\r\n'
+
+app = App(
+    name="eprime-read",
+    help="Read E-Prime log (.txt) and data (.edat/.edat2/.edat3) files.",
+    version=__version__,
+    # Hand the return value back to main() instead of calling sys.exit here, so
+    # the subcommands stay ordinary functions that tests can call directly.
+    result_action="return_value",
+)
 
 
-def write_to_stdout(columns, rows):
-    """Write to stdout, exiting quietly if the reader hangs up.
+def resolve_delimiter(text):
+    """Turn a --delimiter value into the single character csv should use."""
+    if text in DELIMITER_NAMES:
+        return DELIMITER_NAMES[text]
+    return DELIMITER_ESCAPES.get(text, text)
 
-    `eprime2tab big.edat | head` closes the pipe long before we are done
-    writing. Output is buffered, so the resulting EPIPE can surface either
-    mid-write or on the final flush; both are inside the try. Repointing
-    stdout at the null device stops the interpreter from retrying the flush
-    on the way out and printing "Exception ignored" to stderr.
+
+def _validate_delimiter(type_, value):
+    """Reject delimiters at parse time, where cyclopts can format the error."""
+    separator = resolve_delimiter(value)
+    if len(separator) != 1:
+        raise ValueError(
+            f"expected a single character or one of: {', '.join(DELIMITER_NAMES)}"
+        )
+    if separator in UNUSABLE_DELIMITERS:
+        raise ValueError("a quote or line break cannot separate fields")
+
+
+Delimiter = Annotated[
+    str,
+    Parameter(name=["-d", "--delimiter"], validator=_validate_delimiter),
+]
+
+
+def write_delimited(stream, columns, rows, delimiter="\t", header=True):
+    """Write columns/rows (a list of dicts) as a delimited file.
+
+    Quoting follows csv's QUOTE_MINIMAL: a field is quoted only when it holds
+    the delimiter, a double quote, or a line break. A missing value and an empty
+    one are both written as an empty field; the distinction is not lost, it
+    survives in the row dicts as None versus "", where it can be acted on.
+    """
+    writer = csv.writer(stream, delimiter=delimiter, quotechar='"', lineterminator="\n")
+    if header:
+        writer.writerow(columns)
+    writer.writerows([row.get(column) for column in columns] for row in rows)
+
+
+def read_column_file(path, delimiter="\t"):
+    """Read the output column order from the first line of a delimited file.
+
+    Parsed with the same delimiter as the output, so the usual way of building
+    one -- keeping the header line of an earlier run -- works whatever separator
+    that run used.
+    """
+    with open(path, "r", newline="") as f:
+        for row in csv.reader(f, delimiter=delimiter, quotechar='"'):
+            return row
+    return []
+
+
+def write_to_stdout(write):
+    """Run `write(stdout)`, exiting quietly if the reader hangs up.
+
+    `eprime-read convert big.edat | head` closes the pipe long before we are
+    done writing. Output is buffered, so the resulting EPIPE can surface either
+    mid-write or on the final flush; both are inside the try. Repointing stdout
+    at the null device stops the interpreter from retrying the flush on the way
+    out and printing "Exception ignored" to stderr.
     """
     try:
-        write_tabfile(sys.stdout, columns, rows)
+        write(sys.stdout)
         sys.stdout.flush()
     except BrokenPipeError:
         try:
@@ -59,20 +116,68 @@ def write_to_stdout(columns, rows):
     return 0
 
 
-def main(argv=None):
-    args = build_parser().parse_args(argv)
+def _untranslated_stdout():
+    """Stop the platform rewriting the line endings of delimited output.
 
-    columns = None
-    if args.column_file:
-        with open(args.column_file, "r") as f:
-            columns = f.readline().strip("\r\n").split("\t")
+    Windows turns every "\\n" written to a text stream into "\\r\\n", including
+    the ones inside a quoted field, which corrupts the value. Files are opened
+    with newline="" for the same reason. Under pytest and friends stdout may not
+    be a real text stream, hence the guard rather than a bare call.
+    """
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        reconfigure(newline="")
 
-    merged_columns = list(columns) if columns else []
+
+@app.command
+def convert(
+    # Positional-only: these are file arguments, not a --files option.
+    files: list[Path],
+    /,
+    *,
+    output: Annotated[Path | None, Parameter(name=["-o", "--output"])] = None,
+    columns: Annotated[Path | None, Parameter(name=["-c", "--columns"])] = None,
+    delimiter: Delimiter = "tab",
+    header: bool = True,
+    force: Annotated[bool, Parameter(name=["-f", "--force"])] = False,
+) -> int:
+    """Convert E-Prime files to delimited text.
+
+    Several files are merged into one table: columns are unioned in the order
+    they are first seen, and rows are concatenated.
+
+    Parameters
+    ----------
+    files
+        The .txt, .edat, .edat2 or .edat3 files to read.
+    output
+        File to write. Defaults to standard output.
+    columns
+        A delimited file whose first line gives the output column order.
+    delimiter
+        Field separator: a single character, or one of tab, comma, semicolon,
+        pipe, space.
+    header
+        Write the column-name row.
+    force
+        Keep processing even when a file appears damaged.
+    """
+    separator = resolve_delimiter(delimiter)
+
+    column_order = None
+    if columns is not None:
+        try:
+            column_order = read_column_file(columns, separator)
+        except OSError as e:
+            sys.stderr.write(f"{columns}: {e.strerror}\n")
+            return 1
+
+    merged_columns = list(column_order) if column_order else []
     seen = set(merged_columns)
     all_rows = []
-    for path in args.files:
+    for path in files:
         try:
-            file_columns, rows = read(path, columns=columns, force=args.force)
+            file_columns, rows = read(str(path), columns=column_order, force=force)
         # A damaged file can fail in any number of ways down in the decoders.
         # This is the CLI boundary, so turn all of them into one line of advice
         # rather than a traceback.
@@ -80,17 +185,69 @@ def main(argv=None):
             sys.stderr.write(f"{path}: {e}\n")
             sys.stderr.write("Use --force to try processing anyhow\n")
             return 1
-        for col in file_columns:
-            if col not in seen:
-                seen.add(col)
-                merged_columns.append(col)
+        for column in file_columns:
+            if column not in seen:
+                seen.add(column)
+                merged_columns.append(column)
         all_rows.extend(rows)
 
-    if args.outfile:
-        with open(args.outfile, "w", newline="") as out:
-            write_tabfile(out, merged_columns, all_rows)
+    if output is not None:
+        with open(output, "w", newline="") as out:
+            write_delimited(out, merged_columns, all_rows, separator, header)
         return 0
-    return write_to_stdout(merged_columns, all_rows)
+
+    _untranslated_stdout()
+    return write_to_stdout(
+        lambda out: write_delimited(out, merged_columns, all_rows, separator, header)
+    )
+
+
+@app.command
+def dump(
+    file: Path,
+    /,
+    *,
+    stream: Annotated[str | None, Parameter(name=["-s", "--stream"])] = None,
+    limit: Annotated[int, Parameter(name=["-n", "--limit"])] = DEFAULT_LIMIT,
+    hex_bytes: int = DEFAULT_HEX_BYTES,
+) -> int:
+    """Dump the internal layout of an E-Prime binary file.
+
+    A debugging aid for files that will not read. Each stream is decoded as far
+    as it can be; where that stops, the byte offset and the surrounding bytes
+    are printed. Streams nobody has worked out yet are shown as hex.
+
+    Parameters
+    ----------
+    file
+        The .edat, .edat2 or .edat3 file to inspect.
+    stream
+        Show only this stream, e.g. "stream_variables" or "1/stream_data".
+    limit
+        Items to print per stream before summarizing the rest. 0 shows all.
+    hex_bytes
+        Bytes to show of a stream that has no decoder. 0 shows all.
+    """
+
+    def emit(out):
+        for line in dump_file(str(file), stream, limit, hex_bytes):
+            out.write(line + "\n")
+
+    try:
+        return write_to_stdout(emit)
+    # Same boundary rule as convert: a broken file is what this command is for,
+    # so report it on one line instead of unwinding a traceback at the user.
+    # Whatever was printed before the failure stays printed -- that is the part
+    # worth reading.
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write(f"{file}: {e}\n")
+        return 1
+
+
+def main(argv=None):
+    """Entry point. Returns the exit code rather than raising SystemExit."""
+    result = app(argv)
+    return result if isinstance(result, int) else 0
 
 
 if __name__ == "__main__":

@@ -6,14 +6,13 @@ quoting is standard rather than Ruby-specific. They are checked in as plain
 fixtures now, so a diff here means the reader changed what it reads.
 """
 
-import csv
 import io
 import os
 
 import pytest
 
-from eprime_read import read_text_file, write_tabfile
-from eprime_read.tabwriter import format_field
+from eprime_read import read_text_file
+from eprime_read.cli import write_delimited
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPECTED = os.path.join(HERE, "data", "expected")
@@ -26,7 +25,7 @@ BASENAMES = sorted(
 def render(path):
     columns, rows = read_text_file(path)
     out = io.StringIO()
-    write_tabfile(out, columns, rows)
+    write_delimited(out, columns, rows)
     return out.getvalue()
 
 
@@ -56,41 +55,6 @@ def test_matches_expected_output(basename, inputs, expected):
     produced = render(str(inputs / (basename + ".txt")))
     with open(str(expected / (basename + ".tsv")), "r", newline="") as f:
         assert_same_text(produced, f.read())
-
-
-@pytest.mark.parametrize("basename", BASENAMES)
-def test_output_agrees_with_python_csv(basename, inputs):
-    """The hand-rolled writer should be indistinguishable from csv.writer.
-
-    That is the property the expectations rely on: they were normalized with
-    csv.writer, so any divergence here would show up as a quoting mismatch
-    rather than as a data problem.
-    """
-    columns, rows = read_text_file(str(inputs / (basename + ".txt")))
-    out = io.StringIO()
-    writer = csv.writer(out, delimiter="\t", quotechar='"', lineterminator="\n")
-    writer.writerow(columns)
-    writer.writerows([row.get(c) for c in columns] for row in rows)
-    assert render(str(inputs / (basename + ".txt"))) == out.getvalue()
-
-
-def test_missing_and_empty_are_both_blank():
-    assert format_field(None) == ""
-    assert format_field("") == ""
-
-
-@pytest.mark.parametrize(
-    "value,expected_field",
-    [
-        ("plain", "plain"),
-        ("has\ttab", '"has\ttab"'),
-        ('has"quote', '"has""quote"'),
-        ("has\nnewline", '"has\nnewline"'),
-        (3, "3"),
-    ],
-)
-def test_field_quoting(value, expected_field):
-    assert format_field(value) == expected_field
 
 
 def test_missing_values_survive_as_none_in_rows(inputs):

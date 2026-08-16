@@ -6,6 +6,7 @@ identical, including the quirks noted inline.
 """
 
 import re
+from dataclasses import dataclass
 
 FRAME_START = "*** LogFrame Start ***"
 FRAME_END = "*** LogFrame End ***"
@@ -22,30 +23,18 @@ class DamagedFileError(Exception):
     """Raised when a log frame is opened but never closed."""
 
 
+# frozen, not merely slotted: ColumnList keeps these in a set, and a plain
+# dataclass sets __hash__ to None as soon as it generates __eq__.
+@dataclass(frozen=True, slots=True)
 class Column:
     """A column name bound to the log level it was found at."""
 
-    __slots__ = ("level", "name")
-
-    def __init__(self, name, level):
-        self.name = name
-        self.level = level
-
-    def __eq__(self, other):
-        return (
-            isinstance(other, Column)
-            and self.name == other.name
-            and self.level == other.level
-        )
-
-    def __hash__(self):
-        return hash(str(self))
+    name: str
+    level: int
 
     def __str__(self):
+        # Load-bearing: this is the key Frame stores its values under.
         return f"{self.name}[{self.level}]"
-
-    def __repr__(self):
-        return f"Column({self.name!r}, {self.level!r})"
 
 
 class Frame:

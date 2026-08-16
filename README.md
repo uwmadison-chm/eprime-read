@@ -24,11 +24,42 @@ simpler.
 
 ## Usage
 
+### Converting
+
 ```sh
 uv sync
-uv run eprime2tab tests/data/inputs/PainPracticeRegression-13-1.edat   # to stdout
-uv run eprime2tab -o out.tsv tests/data/inputs/*.edat3                 # merged
+uv run eprime-read convert tests/data/inputs/PainPracticeRegression-13-1.edat
+uv run eprime-read convert -o out.tsv tests/data/inputs/*.edat3          # merged
+uv run eprime-read convert -d comma -o out.csv tests/data/inputs/*.txt   # as CSV
 ```
+
+Several files are merged into one table: columns are unioned in the order they
+are first seen, rows are concatenated. Output goes to standard output unless
+`-o` names a file.
+
+`-d`/`--delimiter` takes a single character or one of `tab` (the default),
+`comma`, `semicolon`, `pipe`, `space`. Quoting follows Python's `csv` module in
+`QUOTE_MINIMAL` mode, so a field is quoted only when it contains the delimiter,
+a double quote, or a line break. `--no-header` drops the column-name row.
+
+`-c`/`--columns` fixes the output column order from the first line of a
+delimited file, which is read with the same delimiter as the output — so the
+header line of an earlier run can be reused as-is.
+
+### Inspecting
+
+```sh
+uv run eprime-read dump tests/data/inputs/PainPracticeRegression-13-1.edat
+uv run eprime-read dump -s stream_variables -n 0 broken.edat3
+```
+
+`dump` is the tool for a file that will not read. It decodes each stream as far
+as it can, and where that stops it prints the byte offset and the surrounding
+bytes; streams nobody has worked out yet are shown as hex. A stream that fails
+does not stop the ones after it. `-s` restricts the listing to one stream, `-n`
+caps how many items each stream prints (`0` for all).
+
+### As a library
 
 ```python
 from eprime_read import read
@@ -41,6 +72,7 @@ the same call and come back in the same shape.
 
 `rows` is a list of dicts keyed by column name. A value is `None` when the
 column does not apply at that row's level, and `""` when it was logged empty.
+Writing them out is `csv`'s job, not this library's.
 
 ## Development
 
@@ -60,7 +92,7 @@ Every recipe goes through `uv run`, which syncs the environment from `uv.lock`
 on demand, so no virtualenv needs to be active.
 
 CI runs those same recipes on every push to `main` and every pull request:
-`just check` once on the pinned interpreter, and `just test` across 3.9 through
+`just check` once on the pinned interpreter, and `just test` across 3.10 through
 3.13. It also runs `uv lock --check`, which fails if `pyproject.toml` and
 `uv.lock` have drifted apart — that one is CI-only, because locally uv simply
 relocks. A green checkout should therefore mean a green build.

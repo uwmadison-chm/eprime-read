@@ -7,14 +7,14 @@
 # `just` itself is a dev dependency, so `uv run just <recipe>` works without
 # installing it system-wide.
 #
-# The interpreter comes from .python-version. That pin matters: uv.lock resolves
-# a different pytest below 3.10, and ty reads its annotations differently, so an
-# unpinned `just check` can pass or fail depending on which interpreter uv
+# The interpreter comes from .python-version. That pin matters: uv resolves a
+# different dependency set per version and ty reads annotations differently, so
+# an unpinned `just check` can pass or fail depending on which interpreter uv
 # happens to find. Use `just test-all` to cover the versions the package claims.
 
 # Python versions the package supports, per requires-python. The pinned
 # development version goes last so it is what the venv is left on.
-python_versions := "3.9 3.10 3.11 3.12 3.13"
+python_versions := "3.10 3.11 3.12 3.13"
 
 # Format, check and test -- everything that should pass before a release.
 default: format check test
