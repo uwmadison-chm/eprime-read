@@ -3,14 +3,15 @@ name = "eprime-read"
 version = "0.1.0"
 description = "Readers for files written by PST's E-Prime software"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { file = "LICENSE" }
 dependencies = [
+    "cyclopts>=4.0",
     "olefile>=0.46",
 ]
 
 [project.scripts]
-eprime2tab = "eprime_read.cli:main"
+eprime-read = "eprime_read.cli:main"
 
 [dependency-groups]
 dev = [
@@ -30,7 +31,7 @@ packages = ["src/eprime_read"]
 [tool.ruff]
 # Ruff's own defaults, written down so that changing one is a visible diff
 # rather than a surprise. target-version is deliberately absent: ruff infers
-# py39 from project.requires-python above, and duplicating it here would give
+# py310 from project.requires-python above, and duplicating it here would give
 # the minimum Python version two places to disagree.
 line-length = 88
 

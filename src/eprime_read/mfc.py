@@ -23,6 +23,7 @@ lands at 108. Counting only classes desynchronizes the stream immediately.
 """
 
 import struct
+from dataclasses import dataclass
 
 UNICODE_MARKER = b"\xff\xfe\xff"
 
@@ -43,17 +44,12 @@ class MfcError(Exception):
     """Raised when a stream does not decode as MFC CArchive data."""
 
 
+@dataclass(frozen=True, slots=True)
 class ClassRef:
     """A class named in the stream, with the schema version it was written at."""
 
-    __slots__ = ("name", "schema")
-
-    def __init__(self, name, schema):
-        self.name = name
-        self.schema = schema
-
-    def __repr__(self):
-        return f"ClassRef({self.name!r}, schema={self.schema!r})"
+    name: str
+    schema: int
 
 
 class ArchiveReader:

@@ -1,10 +1,12 @@
 """Reader for E-Prime binary data files (.edat, .edat2, .edat3).
 
 All three generations are OLE2 compound documents holding the same set of
-MFC CArchive streams; see docs/FORMAT.md. The metadata streams decode cleanly.
-The per-trial payload in "1/stream_data" is still being worked out, so
-read_edat_file raises NotImplementedError rather than returning a guess.
+MFC CArchive streams; see docs/FORMAT.md. The readers here are strict: a stream
+that stops making sense raises rather than returning a partial experiment. Use
+`eprime-read dump` (see dump.py) to find out where and why one stopped.
 """
+
+from dataclasses import dataclass, field
 
 import olefile
 
@@ -18,64 +20,57 @@ VARIABLE_BLOCK_SIZE = 52
 # Session is level 1 and is not listed in stream_levels.
 SESSION_LEVEL = 1
 
+# Highest level number a file may claim. E-Prime's text export pads out to
+# LogLevel10, so this is already far past anything real. The bound matters
+# because level_names() pads its list up to whatever number it is handed: a
+# damaged file that says 4294967295 would otherwise allocate until the process
+# dies, rather than reporting that it is damaged.
+MAX_LEVEL = 100
 
+
+@dataclass(slots=True)
 class Level:
     """A logging level, e.g. Block or Trial. Session is implicitly level 1."""
 
-    __slots__ = ("name", "number")
-
-    def __init__(self, name, number):
-        self.name = name
-        self.number = number
-
-    def __repr__(self):
-        return f"Level({self.name!r}, {self.number!r})"
+    name: str
+    number: int
 
 
+@dataclass(slots=True)
 class Session:
-    __slots__ = ("experiment", "guid", "session", "subject")
-
-    def __init__(self, subject, session, experiment, guid):
-        self.subject = subject
-        self.session = session
-        self.experiment = experiment
-        self.guid = guid
-
-    def __repr__(self):
-        return (
-            f"Session(subject={self.subject!r}, session={self.session!r}, "
-            f"experiment={self.experiment!r})"
-        )
+    subject: int
+    session: int
+    experiment: str
+    # 16 raw bytes, which say nothing useful in a traceback.
+    guid: bytes = field(repr=False)
 
 
+@dataclass(slots=True)
 class Variable:
     """A logged variable. `key` is the lowercased lookup name E-Prime uses."""
 
-    __slots__ = ("block", "key", "name")
-
-    def __init__(self, key, name, block):
-        self.key = key
-        self.name = name
-        self.block = block
-
-    def __repr__(self):
-        return f"Variable({self.name!r})"
+    key: str
+    name: str
+    # Contents still unknown; see VARIABLE_BLOCK_SIZE.
+    block: bytes = field(repr=False)
 
 
+@dataclass(slots=True, repr=False)
 class RecordFormat:
     """The field list for records at one level, selected by `selector`."""
 
-    __slots__ = ("fields", "level", "selector")
-
-    def __init__(self, selector, level, fields):
-        self.selector = selector
-        self.level = level
-        self.fields = fields
+    selector: int
+    level: int
+    fields: list
 
     def __repr__(self):
+        # A format can carry over a hundred field names; count them instead.
         return f"RecordFormat(level={self.level!r}, {len(self.fields)} fields)"
 
 
+# eq=False keeps identity comparison. Records form a tree, so a generated
+# __eq__ would walk every descendant on each comparison.
+@dataclass(slots=True, eq=False, repr=False)
 class Record:
     """One logged frame: its values plus the records nested inside it.
 
@@ -84,15 +79,12 @@ class Record:
     each -- so the selector, not the level, decides how a record is read.
     """
 
-    __slots__ = ("children", "group_id", "level", "record_id", "selector", "values")
-
-    def __init__(self, record_id, group_id, level, selector, values):
-        self.record_id = record_id
-        self.group_id = group_id
-        self.level = level
-        self.selector = selector
-        self.values = values
-        self.children = []
+    record_id: int
+    group_id: int
+    level: int
+    selector: int
+    values: dict
+    children: list = field(default_factory=list)
 
     def is_leaf(self):
         return not self.children
@@ -117,6 +109,11 @@ def read_levels(data):
         name = r.read_string()
         number = r.read_u32()
         r.read_u32()
+        if not SESSION_LEVEL < number <= MAX_LEVEL:
+            raise MfcError(
+                f"level {name!r} claims number {number}; levels run from "
+                f"{SESSION_LEVEL + 1} to {MAX_LEVEL}"
+            )
         levels.append(Level(name, number))
     return levels
 
