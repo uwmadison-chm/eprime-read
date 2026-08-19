@@ -41,7 +41,7 @@ typecheck:
 
 # Run the test suite. Extra arguments go to pytest: `just test -k cli -x`.
 test *ARGS:
-    uv run pytest {{ ARGS }}
+    uv run pytest -q -n auto {{ ARGS }}
 
 # Run the test suite on every Python version the package supports.
 test-all:
