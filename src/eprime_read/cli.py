@@ -307,9 +307,6 @@ def convert(
     delimiter: Delimiter = "tab",
     header: Annotated[bool, Parameter(show_default=False)] = True,
     strict: Annotated[bool, Parameter(negative="", show_default=False)] = False,
-    force: Annotated[
-        bool, Parameter(name=["-f", "--force"], negative="", show=False)
-    ] = False,
     verbose: Verbose = False,
     quiet: Quiet = False,
 ) -> int:
@@ -349,8 +346,6 @@ def convert(
         Write the column-name row. On by default.
     strict
         Write nothing if any input is damaged or unreadable.
-    force
-        Deprecated: reading damaged files as far as possible is now the default.
     verbose
         Report what each file contains as it is read.
     quiet
@@ -359,11 +354,6 @@ def convert(
     _configure_logging(verbose, quiet)
     separator = resolve_delimiter(delimiter)
 
-    if force:
-        logger.warning(
-            "--force is no longer needed and will be removed: damaged files "
-            "are always read as far as possible. Use --strict to refuse them."
-        )
     if sum(_is_stdio(path) for path in files) > 1:
         logger.error('standard input ("-") can only be read once')
         return EXIT_FAILED

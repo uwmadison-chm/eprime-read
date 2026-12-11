@@ -168,15 +168,9 @@ def test_strict_writes_nothing_for_damaged_input(inputs, tmp_path, capsys):
     assert "--strict" in err
 
 
-def test_force_is_accepted_but_deprecated(inputs, tmp_path, capsys):
-    out = tmp_path / "out.tsv"
-    assert main(["convert", "-f", str(inputs / TEXT), "-o", str(out)]) == 0
-    assert "--force is no longer needed" in capsys.readouterr().err
-
-
-def test_force_is_hidden_from_help(capsys):
-    main(["convert", "--help"])
-    assert "--force" not in capsys.readouterr().out
+def test_force_is_gone(inputs, capsys):
+    """Best-effort reading is the default, so the old flag is an unknown option."""
+    assert main(["convert", "-f", str(inputs / TEXT)]) != 0
 
 
 def test_quiet_hides_damage_warnings_but_not_the_exit_status(inputs, tmp_path, capsys):

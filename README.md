@@ -45,7 +45,7 @@ cat session.txt | eprime-read convert -            # from standard input
 
 `-c`/`--columns` fixes the output column order from the first line of a delimited file, which is read with the same delimiter as the output, so the header line of an earlier run can be reused as-is.
 
-A damaged file, such as a session that crashed partway, is read as far as it goes: the rows before the damage are converted and a warning on standard error says what was wrong. A file that can't be read at all is reported and skipped, and the other files are still converted. `--strict` writes nothing at all if any input is damaged or unreadable. (`-f`/`--force` used to turn on this best-effort reading; it is now the default, and the flag is accepted but does nothing.)
+A damaged file, such as a session that crashed partway, is read as far as it goes: the rows before the damage are converted and a warning on standard error says what was wrong. A file that can't be read at all is reported and skipped, and the other files are still converted. `--strict` writes nothing at all if any input is damaged or unreadable.
 
 The exit status says how it went:
 
