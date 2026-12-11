@@ -76,6 +76,27 @@ check-dist:
         eprime-read convert tests/data/inputs/PainPracticeRegression-13-1.edat >/dev/null
     echo "dist/ is good"
 
+# Bump the version and date the changelog first; see CONTRIBUTING.md.
+#
+# Tag the pyproject.toml version and push the tag, which publishes to PyPI.
+release:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version="$(uv version --short)"
+    tag="v$version"
+    fail() { echo "error: $*" >&2; exit 1; }
+    [ "$(git branch --show-current)" = main ] || fail "release from main"
+    [ -z "$(git status --porcelain)" ] || fail "commit or stash your changes first"
+    git fetch --quiet origin main
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
+        || fail "main and origin/main differ; pull or push first"
+    grep -q "^## \[$version\]" CHANGELOG.md \
+        || fail "CHANGELOG.md has no section for $version"
+    git rev-parse -q --verify "refs/tags/$tag" >/dev/null && fail "$tag already exists"
+    git tag -a "$tag" -m "eprime-read $version"
+    git push origin "$tag"
+    echo "Pushed $tag; follow the Publish workflow on GitHub."
+
 # Install or update the development environment.
 sync:
     uv sync
