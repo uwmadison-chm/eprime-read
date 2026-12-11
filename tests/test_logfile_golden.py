@@ -50,7 +50,7 @@ def assert_same_text(produced, expected):
 @pytest.mark.parametrize("basename", BASENAMES)
 def test_matches_expected_output(basename, inputs, expected):
     produced = render(inputs / f"{basename}.txt")
-    with (expected / f"{basename}.tsv").open(newline="") as f:
+    with (expected / f"{basename}.tsv").open(newline="", encoding="utf-8") as f:
         assert_same_text(produced, f.read())
 
 

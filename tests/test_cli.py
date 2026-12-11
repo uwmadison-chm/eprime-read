@@ -31,12 +31,12 @@ def run_cli(args, read_bytes=64):
 
 
 def read_raw(path):
-    with path.open(newline="") as f:
+    with path.open(newline="", encoding="utf-8") as f:
         return f.read()
 
 
 def parse(path, delimiter="\t"):
-    with path.open(newline="") as f:
+    with path.open(newline="", encoding="utf-8") as f:
         return list(csv.reader(f, delimiter=delimiter))
 
 

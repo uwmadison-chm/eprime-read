@@ -1,6 +1,7 @@
 """Command-line conversion and inspection of E-Prime files."""
 
 import csv
+import errno
 import logging
 import os
 import signal
@@ -147,7 +148,7 @@ def read_column_file(path: StrPath, delimiter: str = "\t") -> list[str]:
     one -- keeping the header line of an earlier run -- works whatever separator
     that run used.
     """
-    with Path(path).open(newline="") as f:
+    with Path(path).open(newline="", encoding="utf-8-sig") as f:
         for row in csv.reader(f, delimiter=delimiter, quotechar='"'):
             return row
     return []
@@ -165,7 +166,9 @@ def write_to_stdout(write: Callable[[TextIO], None]) -> int:
     try:
         write(sys.stdout)
         sys.stdout.flush()
-    except BrokenPipeError:
+    except OSError as e:
+        if not _is_closed_pipe(e):
+            raise
         # Not a real file descriptor if this fails; nothing left to silence.
         with suppress(AttributeError, OSError, ValueError):
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
@@ -173,17 +176,37 @@ def write_to_stdout(write: Callable[[TextIO], None]) -> int:
     return 0
 
 
-def _untranslated_stdout() -> None:
-    """Stop the platform rewriting the line endings of delimited output.
+def _is_closed_pipe(error: OSError) -> bool:
+    """Whether a write failed because the reading end of a pipe went away.
 
-    Windows turns every "\\n" written to a text stream into "\\r\\n", including
-    the ones inside a quoted field, which corrupts the value. Files are opened
-    with newline="" for the same reason. Under pytest and friends stdout may not
-    be a real text stream, hence the guard rather than a bare call.
+    POSIX says so with EPIPE (BrokenPipeError). Windows reports the same thing
+    as EINVAL when the pipe is closed under a buffered write.
+    """
+    if isinstance(error, BrokenPipeError):
+        return True
+    return sys.platform == "win32" and error.errno == errno.EINVAL
+
+
+def _reconfigure_stdout(**options: str) -> None:
+    """Apply TextIOWrapper.reconfigure options to stdout, where it has them.
+
+    Under pytest and friends stdout may not be a real text stream, hence the
+    guard rather than a bare call.
     """
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if callable(reconfigure):
-        reconfigure(newline="")
+        reconfigure(**options)
+
+
+def _untranslated_stdout() -> None:
+    """Write delimited output to stdout as UTF-8, with line endings untouched.
+
+    Windows turns every "\\n" written to a text stream into "\\r\\n", including
+    the ones inside a quoted field, which corrupts the value. Its default
+    encoding for a pipe or file is also the ANSI code page, which cannot hold
+    every character E-Prime logs. Output files are opened the same way.
+    """
+    _reconfigure_stdout(newline="", encoding="utf-8")
 
 
 @app.command
@@ -263,7 +286,7 @@ def convert(
         all_rows.extend(rows)
 
     if output is not None:
-        with output.open("w", newline="") as out:
+        with output.open("w", newline="", encoding="utf-8") as out:
             write_delimited(out, merged_columns, all_rows, separator, header)
         return 0
 
@@ -307,6 +330,9 @@ def dump(
     """
     _configure_logging(verbose, quiet)
     _current_file.path = file
+    # Values are printed with repr(), but stream names and E-Prime strings can
+    # still hold characters a Windows code page lacks.
+    _reconfigure_stdout(errors="backslashreplace")
 
     def emit(out: TextIO) -> None:
         out.writelines(
