@@ -73,14 +73,13 @@ just --list       # everything else
 ```
 
 CI runs those same recipes on every push to `main` and every pull request:
-`just check` once on the pinned interpreter, and `just test` across 3.10 through
-3.13. It also runs `uv lock --check`, which fails if `pyproject.toml` and
+`just check` once on the pinned interpreter, and `just test` across 3.11 through
+3.14. It also runs `uv lock --check`, which fails if `pyproject.toml` and
 `uv.lock` have drifted apart — that one is CI-only, because locally uv simply
 relocks. A green checkout should therefore mean a green build.
 
 The interpreter is pinned in `.python-version`. That pin is load-bearing rather
-than cosmetic: `uv.lock` resolves a different pytest below Python 3.10, ty reads
-its annotations differently, and an unpinned `just check` can pass or fail
+than cosmetic: ty reads annotations differently between versions, and an unpinned `just check` can pass or fail
 depending on which interpreter uv happens to find. `just test-all` covers the
 whole range the package claims to support.
 

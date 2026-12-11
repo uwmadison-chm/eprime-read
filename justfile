@@ -14,7 +14,7 @@
 
 # Python versions the package supports, per requires-python. The pinned
 # development version goes last so it is what the venv is left on.
-python_versions := "3.10 3.11 3.12 3.13"
+python_versions := "3.11 3.12 3.13 3.14"
 
 # Format, check and test -- everything that should pass before a release.
 default: format check test
