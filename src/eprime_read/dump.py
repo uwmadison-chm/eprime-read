@@ -114,7 +114,7 @@ def _probe_index(r):
         session = r.read_u32()
         experiment = r.read_string()
         unknown = r.read_u32()
-        guid = r._take(16)
+        guid = r.read_bytes(16)
         yield (
             f"[{i}] {cls.name:<16} subject={subject} session={session} "
             f"experiment={experiment!r} unknown={unknown} guid={guid.hex()}"
@@ -129,7 +129,7 @@ def _probe_variables(limit):
             key = r.read_string()
             cls = r.read_class()
             name = r.read_string()
-            block = r._take(VARIABLE_BLOCK_SIZE)
+            block = r.read_bytes(VARIABLE_BLOCK_SIZE)
             if limit and i == limit:
                 yield f"... {count - limit} more (raise --limit to see them)"
             if limit and i >= limit:
@@ -182,7 +182,7 @@ def _probe_data(formats, limit):
         experiment = r.read_string()
         unknown2 = r.read_u32()
         started = r.read_f64()
-        header_tail = r._take(28)
+        header_tail = r.read_bytes(28)
         yield f"subject={subject} experiment={experiment!r}"
         yield f"unknown={unknown} unknown2={unknown2} started={started!r} (OLE date)"
         yield f"header tail: {header_tail.hex(' ')}"

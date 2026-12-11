@@ -7,7 +7,8 @@ a TypeError several calls later.
 
 import pytest
 
-from eprime_read.logfile import DamagedFileError, Frame, LogfileParser
+from eprime_read.frames import Frame
+from eprime_read.logfile import DamagedFileError, LogfileParser
 
 HEADER = (
     "*** Header Start ***\n"

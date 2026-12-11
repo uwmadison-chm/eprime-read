@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import olefile
 
-from .logfile import Column, ColumnList, Frame
+from .frames import Column, ColumnList, Frame, frames_to_rows, number_frames
 from .mfc import ArchiveReader, MfcError
 
 # Fixed-size trailing block on each variable descriptor. Contents not yet known,
@@ -127,7 +127,7 @@ def read_index(data):
         session = r.read_u32()
         experiment = r.read_string()
         r.read_u32()
-        guid = r._take(16)
+        guid = r.read_bytes(16)
         sessions.append(Session(subject, session, experiment, guid))
     return sessions
 
@@ -139,7 +139,7 @@ def read_variables(data):
         key = r.read_string()
         r.read_class()
         name = r.read_string()
-        block = r._take(VARIABLE_BLOCK_SIZE)
+        block = r.read_bytes(VARIABLE_BLOCK_SIZE)
         variables.append(Variable(key, name, block))
     return variables
 
@@ -174,7 +174,7 @@ def read_data(data, formats):
     r.read_string()  # experiment name
     r.read_u32()
     r.read_f64()  # session start, as an OLE Automation date
-    r._take(28)
+    r.read_bytes(28)
 
     def read_record():
         record_id = r.read_u32()
@@ -287,24 +287,8 @@ class EdatFile:
             for child in record.children:
                 by_record[id(child)].set_parent(by_record[id(record)])
 
-        counts = [0] * (len(levels) + 1)
-        for frame in frames:
-            counts[frame.level] += 1
-            key = levels[frame.level]
-            found.store(Column(key, frame.level))
-            if frame[key] is None:
-                frame[key] = counts[frame.level]
-            for i in range(frame.level + 1, len(levels) + 1):
-                counts[i] = 0
-
-        pairs = found.names_with_cols()
-        out_columns = list(columns) if columns else [name for name, _ in pairs]
-        rows = [
-            {name: frame.get(col) for name, col in pairs}
-            for frame in frames
-            if frame.is_leaf()
-        ]
-        return out_columns, rows
+        number_frames(frames, levels, found)
+        return frames_to_rows(frames, found, columns)
 
     def close(self):
         self.ole.close()

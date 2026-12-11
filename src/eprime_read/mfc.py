@@ -71,7 +71,7 @@ class ArchiveReader:
     def at_end(self):
         return self.pos >= len(self.data)
 
-    def _take(self, n):
+    def read_bytes(self, n):
         if self.pos + n > len(self.data):
             raise MfcError(
                 f"wanted {n} bytes at offset {self.pos}, only {self.remaining} remain"
@@ -81,19 +81,19 @@ class ArchiveReader:
         return chunk
 
     def read_u8(self):
-        return self._take(1)[0]
+        return self.read_bytes(1)[0]
 
     def read_u16(self):
-        return struct.unpack_from("<H", self._take(2))[0]
+        return struct.unpack_from("<H", self.read_bytes(2))[0]
 
     def read_u32(self):
-        return struct.unpack_from("<I", self._take(4))[0]
+        return struct.unpack_from("<I", self.read_bytes(4))[0]
 
     def read_i32(self):
-        return struct.unpack_from("<i", self._take(4))[0]
+        return struct.unpack_from("<i", self.read_bytes(4))[0]
 
     def read_f64(self):
-        return struct.unpack_from("<d", self._take(8))[0]
+        return struct.unpack_from("<d", self.read_bytes(8))[0]
 
     # -- MFC conventions ---------------------------------------------------
 
@@ -111,9 +111,9 @@ class ArchiveReader:
         if self.data[self.pos : self.pos + 3] == UNICODE_MARKER:
             self.pos += 3
             count = self.read_length()
-            return self._take(count * 2).decode("utf-16-le")
+            return self.read_bytes(count * 2).decode("utf-16-le")
         count = self.read_length()
-        return self._take(count).decode(self.ansi_encoding, errors="replace")
+        return self.read_bytes(count).decode(self.ansi_encoding, errors="replace")
 
     def read_class_tag(self):
         """Read an object tag, returning (kind, value).
@@ -128,7 +128,7 @@ class ArchiveReader:
         if tag == NEW_CLASS_TAG:
             schema = self.read_u16()
             name_length = self.read_u16()
-            name = self._take(name_length).decode("ascii", errors="replace")
+            name = self.read_bytes(name_length).decode("ascii", errors="replace")
             ref = ClassRef(name, schema)
             self.store.append(ref)  # the class
             self.store.append(OBJECT)  # the object described by it
