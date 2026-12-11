@@ -1,0 +1,3 @@
+# E-Prime samples and their expected output are compared byte for byte, so git
+# must never rewrite their line endings (as core.autocrlf does on Windows).
+tests/data/** -text

@@ -3,12 +3,46 @@ name = "eprime-read"
 version = "0.1.0"
 description = "Readers for files written by PST's E-Prime software"
 readme = "README.md"
-requires-python = ">=3.10"
-license = { file = "LICENSE" }
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nate Vack" }]
+keywords = [
+    "e-prime",
+    "eprime",
+    "edat",
+    "edat2",
+    "edat3",
+    "psychology",
+    "neuroscience",
+    "experiment",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Typing :: Typed",
+]
 dependencies = [
     "cyclopts>=4.0",
     "olefile>=0.46",
 ]
+
+[project.urls]
+Homepage = "https://github.com/uwmadison-chm/eprime-read"
+Source = "https://github.com/uwmadison-chm/eprime-read"
+Issues = "https://github.com/uwmadison-chm/eprime-read/issues"
+Changelog = "https://github.com/uwmadison-chm/eprime-read/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/uwmadison-chm/eprime-read#readme"
 
 [project.scripts]
 eprime-read = "eprime_read.cli:main"
@@ -23,34 +57,40 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.11.32,<0.12"]
+build-backend = "uv_build"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/eprime_read"]
+[tool.uv.build-backend]
+# uv_build's sdist holds the package, pyproject.toml, README and license. Add
+# the format notes and the changelog. Tests and their E-Prime sample data stay
+# in git only: the samples are megabytes of fixtures nobody installing the
+# package needs (see tests/data/README.md). `just check-dist` makes sure.
+source-include = ["docs/**", "CHANGELOG.md"]
 
 [tool.ruff]
 # Ruff's own defaults, written down so that changing one is a visible diff
 # rather than a surprise. target-version is deliberately absent: ruff infers
-# py310 from project.requires-python above, and duplicating it here would give
+# py311 from project.requires-python above, and duplicating it here would give
 # the minimum Python version two places to disagree.
 line-length = 88
 
 [tool.ruff.lint]
-# The default rule set, unmodified -- nothing added, nothing ignored.
-#
-# It is not spelled out here because ruff's default is curated per rule rather
-# than by prefix (only D419 out of pydocstyle, only E722 and E902 out of
-# pycodestyle, and so on; see https://docs.astral.sh/ruff/default-rules/).
-# Listing prefixes would quietly enable several hundred rules we do not run
-# today, which is the opposite of pinning current behavior.
-#
-# The few deliberate exceptions are `# noqa: <code>` at their call sites, with
-# a comment saying why, so the justification stays next to the code it excuses.
-#
-# Note that `select` must stay unset rather than be written out as `select = []`
-# to mean "the usual ones": an empty list replaces the default set with nothing
-# and every check then trivially passes.
+# Ruff's defaults (E4, E7, E9, F) plus rule sets chosen for this project. Each
+# exception is a `# noqa: <code>` at its call site with a comment saying why,
+# so the justification stays next to the code it excuses; RUF100 flags any
+# that stop being needed.
+extend-select = [
+    "I",    # import sorting
+    "UP",   # modern syntax for requires-python
+    "B",    # likely bugs
+    "SIM",  # simpler equivalents
+    "RUF",  # ruff's own checks, including unused noqa
+    "PTH",  # pathlib over os.path
+    "LOG",  # logging API misuse
+    "G",    # logging message formatting
+    "PT",   # pytest style
+    "BLE",  # blind except
+]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -58,3 +98,6 @@ indent-style = "space"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = ["error"]

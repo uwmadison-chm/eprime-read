@@ -19,7 +19,7 @@ BINARY = "PainPracticeRegression-13-1.edat"
 def run_cli(args, read_bytes=64):
     """Start the CLI, read a little of its output, then close the pipe."""
     proc = subprocess.Popen(
-        [sys.executable, "-m", "eprime_read.cli"] + args,
+        [sys.executable, "-m", "eprime_read.cli", *args],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -27,16 +27,23 @@ def run_cli(args, read_bytes=64):
     assert stdout is not None  # Popen types this Optional; we asked for a pipe.
     stdout.read(read_bytes)
     stdout.close()
-    return proc.communicate()[1].decode("utf-8", "replace")
+    # Not communicate(): on Windows it starts a thread to drain stdout, which
+    # is already closed, and that thread dies with "read of closed file".
+    stderr = proc.stderr
+    assert stderr is not None
+    with stderr:
+        err = stderr.read()
+    proc.wait()
+    return err.decode("utf-8", "replace")
 
 
 def read_raw(path):
-    with open(str(path), "r", newline="") as f:
+    with path.open(newline="", encoding="utf-8") as f:
         return f.read()
 
 
 def parse(path, delimiter="\t"):
-    with open(str(path), "r", newline="") as f:
+    with path.open(newline="", encoding="utf-8") as f:
         return list(csv.reader(f, delimiter=delimiter))
 
 
@@ -96,7 +103,7 @@ def test_several_files_merge_into_one_table(tmp_path, inputs):
 
 
 @pytest.mark.parametrize(
-    "text,separator",
+    ("text", "separator"),
     [
         ("tab", "\t"),
         ("comma", ","),
@@ -161,7 +168,7 @@ def test_missing_and_empty_are_both_blank():
 
 
 @pytest.mark.parametrize(
-    "value,field",
+    ("value", "field"),
     [
         ("plain", "plain"),
         ("has\ttab", '"has\ttab"'),
@@ -278,7 +285,8 @@ def test_dump_reports_the_offset_where_a_stream_desyncs(tmp_path, inputs, capsys
 def test_no_arguments_prints_help(capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
-    assert "convert" in out and "dump" in out
+    assert "convert" in out
+    assert "dump" in out
 
 
 @pytest.mark.parametrize("args", [["--nonsense"], ["convert"], ["nope"]])
@@ -286,3 +294,11 @@ def test_bad_invocation_exits_nonzero(args):
     with pytest.raises(SystemExit) as exit_info:
         main(args)
     assert exit_info.value.code != 0
+
+
+def test_missing_file_reports_and_exits_nonzero(tmp_path, capsys):
+    missing = tmp_path / "missing.txt"
+    assert main(["convert", str(missing)]) == 1
+    err = capsys.readouterr().err
+    assert str(missing) in err
+    assert "Traceback" not in err

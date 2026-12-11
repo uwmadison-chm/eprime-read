@@ -20,11 +20,21 @@ and a huge file can be paged rather than buffered.
 """
 
 import os
+from collections.abc import Callable, Iterator
 from contextlib import suppress
+from pathlib import Path
 
 import olefile
 
-from .edat import VARIABLE_BLOCK_SIZE, read_record_formats
+from ._typing import StrPath
+from .edat import (
+    NOT_OLE,
+    STRING_VALUE,
+    VARIABLE_BLOCK_SIZE,
+    RecordFormat,
+    read_record_formats,
+)
+from .errors import EprimeReadError, UnknownTypeError
 from .mfc import ArchiveReader, MfcError
 
 # Bytes to show for a stream with no probe of its own.
@@ -47,12 +57,17 @@ BLOCK_PREVIEW = 16
 HEX_COLUMNS = 16
 INDENT = "  "
 
+# A probe decodes one stream, yielding a line per finding.
+Probe = Callable[[ArchiveReader], Iterator[str]]
 
-class UnknownStreamError(Exception):
+
+class UnknownStreamError(EprimeReadError):
     """Raised when the requested stream is not in the file."""
 
 
-def _hexdump(data, start=0, length=None, indent=INDENT):
+def _hexdump(
+    data: bytes, start: int = 0, length: int | None = None, indent: str = INDENT
+) -> Iterator[str]:
     """Yield an offset/hex/ASCII listing, the way every other hex viewer does."""
     end = len(data) if length is None else min(start + length, len(data))
     for offset in range(start, end, HEX_COLUMNS):
@@ -63,14 +78,14 @@ def _hexdump(data, start=0, length=None, indent=INDENT):
         yield f"{indent}... {len(data) - end} more bytes"
 
 
-def _desync_context(data, offset):
+def _desync_context(data: bytes, offset: int) -> Iterator[str]:
     """Show the bytes on either side of where a probe stopped."""
     start = max(0, offset - DESYNC_WINDOW)
     yield f"{INDENT}context around offset {offset}:"
     yield from _hexdump(data, start, DESYNC_WINDOW * 2, indent=INDENT * 2)
 
 
-def _run_probe(probe, reader, data):
+def _run_probe(probe: Probe, reader: ArchiveReader, data: bytes) -> Iterator[str]:
     """Yield a probe's lines, reporting a desync rather than raising.
 
     Anything the probe raises is caught: a stream that is understood only up to
@@ -94,7 +109,7 @@ def _run_probe(probe, reader, data):
         yield f"{INDENT}ok: {reader.pos} bytes, fully decoded"
 
 
-def _probe_levels(r):
+def _probe_levels(r: ArchiveReader) -> Iterator[str]:
     count = r.read_u16()
     yield f"declared count: {count}"
     for i in range(count):
@@ -105,7 +120,7 @@ def _probe_levels(r):
         yield f"[{i}] {cls.name:<16} name={name!r} number={number} unknown={unknown}"
 
 
-def _probe_index(r):
+def _probe_index(r: ArchiveReader) -> Iterator[str]:
     count = r.read_u16()
     yield f"declared count: {count}"
     for i in range(count):
@@ -114,22 +129,22 @@ def _probe_index(r):
         session = r.read_u32()
         experiment = r.read_string()
         unknown = r.read_u32()
-        guid = r._take(16)
+        guid = r.read_bytes(16)
         yield (
             f"[{i}] {cls.name:<16} subject={subject} session={session} "
             f"experiment={experiment!r} unknown={unknown} guid={guid.hex()}"
         )
 
 
-def _probe_variables(limit):
-    def probe(r):
+def _probe_variables(limit: int) -> Probe:
+    def probe(r: ArchiveReader) -> Iterator[str]:
         count = r.read_u16()
         yield f"declared count: {count}"
         for i in range(count):
             key = r.read_string()
             cls = r.read_class()
             name = r.read_string()
-            block = r._take(VARIABLE_BLOCK_SIZE)
+            block = r.read_bytes(VARIABLE_BLOCK_SIZE)
             if limit and i == limit:
                 yield f"... {count - limit} more (raise --limit to see them)"
             if limit and i >= limit:
@@ -142,8 +157,8 @@ def _probe_variables(limit):
     return probe
 
 
-def _probe_record_formats(limit):
-    def probe(r):
+def _probe_record_formats(limit: int) -> Probe:
+    def probe(r: ArchiveReader) -> Iterator[str]:
         count = r.read_u16()
         yield f"declared count: {count}"
         for i in range(count):
@@ -169,27 +184,27 @@ def _probe_record_formats(limit):
     return probe
 
 
-def _probe_data(formats, limit):
+def _probe_data(formats: dict[int, RecordFormat], limit: int) -> Probe:
     """Walk the record tree in 1/stream_data.
 
     Needs the record formats: a record says which selector it was written with
     and how many values follow, but the field names live in stream_recordformat.
     """
 
-    def probe(r):
+    def probe(r: ArchiveReader) -> Iterator[str]:
         unknown = r.read_u32()
         subject = r.read_u32()
         experiment = r.read_string()
         unknown2 = r.read_u32()
         started = r.read_f64()
-        header_tail = r._take(28)
+        header_tail = r.read_bytes(28)
         yield f"subject={subject} experiment={experiment!r}"
         yield f"unknown={unknown} unknown2={unknown2} started={started!r} (OLE date)"
         yield f"header tail: {header_tail.hex(' ')}"
 
         shown = 0
 
-        def records(depth):
+        def records(depth: int) -> Iterator[str]:
             nonlocal shown
             record_id = r.read_u32()
             group_id = r.read_u32()
@@ -210,7 +225,7 @@ def _probe_data(formats, limit):
                 r.read_class()
                 value_type = r.read_u16()
                 value = r.read_string()
-                if value_type != 4:
+                if value_type != STRING_VALUE:
                     # 4 (string) in every sample so far, so anything else is
                     # worth seeing even when the record itself is not printed.
                     yield f"!! {name}: unexpected value type {value_type} ({value!r})"
@@ -234,7 +249,7 @@ def _probe_data(formats, limit):
     return probe
 
 
-def _probe_for(name, formats, limit):
+def _probe_for(name: str, formats: dict[int, RecordFormat], limit: int) -> Probe | None:
     """The probe for a stream, or None if nobody has worked that stream out."""
     if name == "stream_levels":
         return _probe_levels
@@ -249,17 +264,21 @@ def _probe_for(name, formats, limit):
     return None
 
 
-def dump_file(path, stream=None, limit=DEFAULT_LIMIT, hex_bytes=DEFAULT_HEX_BYTES):
+def dump_file(
+    path: StrPath,
+    stream: str | None = None,
+    limit: int = DEFAULT_LIMIT,
+    hex_bytes: int = DEFAULT_HEX_BYTES,
+) -> Iterator[str]:
     """Yield a forensic listing of an E-Prime binary file, line by line.
 
     `stream` restricts the listing to one stream; `limit` caps how many items
     each probe prints, and `hex_bytes` how much of an undecoded stream is shown.
     Both take 0 to mean "no limit".
     """
+    path = os.fspath(path)
     if not olefile.isOleFile(path):
-        raise MfcError(
-            "not an OLE2 compound document, so not an .edat/.edat2/.edat3 file"
-        )
+        raise UnknownTypeError(NOT_OLE)
 
     ole = olefile.OleFileIO(path)
     try:
@@ -273,13 +292,13 @@ def dump_file(path, stream=None, limit=DEFAULT_LIMIT, hex_bytes=DEFAULT_HEX_BYTE
                 f"no stream named {stream!r}. Available streams: {', '.join(names)}"
             )
 
-        yield f"{os.path.basename(path)}: OLE2 compound document, {len(names)} streams"
+        yield f"{Path(path).name}: OLE2 compound document, {len(names)} streams"
 
         # 1/stream_data cannot be read without these, but a file whose formats
         # are unreadable is exactly the sort this command exists for, so a
         # failure here downgrades that one stream to a hex dump instead of
         # abandoning the listing.
-        formats = {}
+        formats: dict[int, RecordFormat] = {}
         with suppress(Exception):
             formats = read_record_formats(ole.openstream("stream_recordformat").read())
 

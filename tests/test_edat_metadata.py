@@ -1,7 +1,7 @@
 """Checks on the parts of the binary format that are understood so far."""
 
-import os
 import struct
+from pathlib import Path
 
 import pytest
 
@@ -9,13 +9,10 @@ from eprime_read import read_text_file
 from eprime_read.edat import MAX_LEVEL, EdatFile, read_edat_file, read_levels
 from eprime_read.mfc import ArchiveReader, MfcError
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-INPUTS = os.path.join(HERE, "data", "inputs")
+INPUTS = Path(__file__).parent / "data" / "inputs"
 
 BINARIES = sorted(
-    f
-    for f in os.listdir(INPUTS)
-    if os.path.splitext(f)[1] in (".edat", ".edat2", ".edat3")
+    p.name for p in INPUTS.iterdir() if p.suffix in (".edat", ".edat2", ".edat3")
 )
 
 EXPECTED_STREAMS = {
@@ -33,7 +30,7 @@ EXPECTED_STREAMS = {
 
 @pytest.fixture(params=BINARIES)
 def edat(request):
-    with EdatFile(os.path.join(INPUTS, request.param)) as f:
+    with EdatFile(INPUTS / request.param) as f:
         yield f
 
 
@@ -81,7 +78,7 @@ def test_index_decodes_one_session(edat):
 
 def test_index_matches_filename(edat):
     """Sample files are named Experiment-Subject-Session, so they should agree."""
-    stem = os.path.splitext(os.path.basename(edat.path))[0]
+    stem = Path(edat.path).stem
     experiment, subject, session = stem.rsplit("-", 2)
     assert edat.sessions[0].experiment == experiment
     assert edat.sessions[0].subject == int(subject)
@@ -97,9 +94,8 @@ def test_variables_decode_completely(edat):
 
 def test_variable_names_appear_in_text_export(edat):
     """Variable names should line up with the columns of the paired .txt file."""
-    stem = os.path.splitext(os.path.basename(edat.path))[0]
-    with open(os.path.join(INPUTS, stem + ".txt"), "rb") as f:
-        raw = f.read()
+    stem = Path(edat.path).stem
+    raw = (INPUTS / f"{stem}.txt").read_bytes()
     text = (
         raw[2:].decode("utf-16-le")
         if raw.startswith(b"\xff\xfe")
@@ -110,9 +106,8 @@ def test_variable_names_appear_in_text_export(edat):
 
 
 def test_level_names_match_text_export(edat):
-    stem = os.path.splitext(os.path.basename(edat.path))[0]
-    with open(os.path.join(INPUTS, stem + ".txt"), "rb") as f:
-        raw = f.read()
+    stem = Path(edat.path).stem
+    raw = (INPUTS / f"{stem}.txt").read_bytes()
     text = (
         raw[2:].decode("utf-16-le")
         if raw.startswith(b"\xff\xfe")
@@ -133,7 +128,7 @@ def test_a_level_may_have_several_formats():
 
     The SRT experiments declare 13 different formats at level 2.
     """
-    path = os.path.join(INPUTS, "SRT-implicit learning_sequence_A-1-1.edat3")
+    path = INPUTS / "SRT-implicit learning_sequence_A-1-1.edat3"
     with EdatFile(path) as f:
         at_level_2 = [fmt for fmt in f.formats.values() if fmt.level == 2]
     assert len(at_level_2) > 1
@@ -160,23 +155,21 @@ def test_record_tree_is_consistent(edat):
             assert child.level > record.level
 
 
-@pytest.mark.parametrize("basename", [os.path.splitext(b)[0] for b in BINARIES])
+@pytest.mark.parametrize("basename", [Path(b).stem for b in BINARIES])
 def test_binary_matches_text_export(basename):
     """The binary and its .txt partner should carry the same data."""
-    binary = next(
-        os.path.join(INPUTS, b) for b in BINARIES if b.startswith(basename + ".")
-    )
+    binary = next(INPUTS / b for b in BINARIES if b.startswith(basename + "."))
     binary_columns, binary_rows = read_edat_file(binary)
-    text_columns, text_rows = read_text_file(os.path.join(INPUTS, basename + ".txt"))
+    text_columns, text_rows = read_text_file(INPUTS / f"{basename}.txt")
 
     assert set(binary_columns) == set(text_columns)
     assert len(binary_rows) == len(text_rows)
-    for i, (b, t) in enumerate(zip(binary_rows, text_rows)):
+    for i, (b, t) in enumerate(zip(binary_rows, text_rows, strict=True)):
         for column in text_columns:
             assert b.get(column) == t.get(column), f"row {i}, column {column}"
 
 
-@pytest.mark.parametrize("basename", [os.path.splitext(b)[0] for b in BINARIES])
+@pytest.mark.parametrize("basename", [Path(b).stem for b in BINARIES])
 def test_column_order_matches_text_apart_from_reinserted_fields(basename):
     """Order agrees once the fields E-Prime stores outside the records are set aside.
 
@@ -184,12 +177,10 @@ def test_column_order_matches_text_apart_from_reinserted_fields(basename):
     record data. The text export puts them wherever E-Prime logged them, which
     varies per experiment, so the binary reader puts them first instead.
     """
-    binary = next(
-        os.path.join(INPUTS, b) for b in BINARIES if b.startswith(basename + ".")
-    )
+    binary = next(INPUTS / b for b in BINARIES if b.startswith(basename + "."))
     reinserted = {"ExperimentName", "Subject", "Session"}
     binary_columns, _ = read_edat_file(binary)
-    text_columns, _ = read_text_file(os.path.join(INPUTS, basename + ".txt"))
+    text_columns, _ = read_text_file(INPUTS / f"{basename}.txt")
     assert [c for c in binary_columns if c not in reinserted] == [
         c for c in text_columns if c not in reinserted
     ]

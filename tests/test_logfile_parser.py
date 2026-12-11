@@ -7,7 +7,8 @@ a TypeError several calls later.
 
 import pytest
 
-from eprime_read.logfile import DamagedFileError, Frame, LogfileParser
+from eprime_read.frames import Frame
+from eprime_read.logfile import DamagedFileError, LogfileParser
 
 HEADER = (
     "*** Header Start ***\n"
@@ -72,6 +73,13 @@ def test_valueless_level_line_does_not_crash_the_split():
     """A bare "Level" used to reach int(None); it should be a reportable error."""
     text = "*** Header Start ***\nLevelName: Session\n*** Header End ***\n"
     text += "\tLevel\n\t*** LogFrame Start ***\n\tStim: cat\n\t*** LogFrame End ***\n"
-    with pytest.raises(IndexError):
+    with pytest.raises(DamagedFileError, match="level 0"):
+        LogfileParser(text).to_rows()
+
+
+def test_non_numeric_level_is_a_damaged_file():
+    text = "*** Header Start ***\nLevelName: Session\n*** Header End ***\n"
+    text += "\tLevel: x\n\t*** LogFrame Start ***\n\t*** LogFrame End ***\n"
+    with pytest.raises(DamagedFileError, match="line 4"):
         LogfileParser(text).to_rows()
     assert LogfileParser(text, force=True).to_rows() == ([], [])

@@ -7,19 +7,16 @@ fixtures now, so a diff here means the reader changed what it reads.
 """
 
 import io
-import os
+from pathlib import Path
 
 import pytest
 
 from eprime_read import read_text_file
 from eprime_read.cli import write_delimited
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-EXPECTED = os.path.join(HERE, "data", "expected")
+EXPECTED = Path(__file__).parent / "data" / "expected"
 
-BASENAMES = sorted(
-    os.path.splitext(f)[0] for f in os.listdir(EXPECTED) if f.endswith(".tsv")
-)
+BASENAMES = sorted(p.stem for p in EXPECTED.glob("*.tsv"))
 
 
 def render(path):
@@ -33,12 +30,12 @@ def assert_same_text(produced, expected):
     """Compare line by line so a failure points at one line, not a 2MB blob."""
     p_lines = produced.split("\n")
     e_lines = expected.split("\n")
-    for i, (p, e) in enumerate(zip(p_lines, e_lines), start=1):
+    for i, (p, e) in enumerate(zip(p_lines, e_lines, strict=False), start=1):
         if p == e:
             continue
         p_fields = p.split("\t")
         e_fields = e.split("\t")
-        for col, (pc, ec) in enumerate(zip(p_fields, e_fields), start=1):
+        for col, (pc, ec) in enumerate(zip(p_fields, e_fields, strict=False), start=1):
             if pc != ec:
                 pytest.fail(f"line {i}, field {col}: produced {pc!r}, expected {ec!r}")
         pytest.fail(
@@ -52,8 +49,8 @@ def assert_same_text(produced, expected):
 
 @pytest.mark.parametrize("basename", BASENAMES)
 def test_matches_expected_output(basename, inputs, expected):
-    produced = render(str(inputs / (basename + ".txt")))
-    with open(str(expected / (basename + ".tsv")), "r", newline="") as f:
+    produced = render(inputs / f"{basename}.txt")
+    with (expected / f"{basename}.tsv").open(newline="", encoding="utf-8") as f:
         assert_same_text(produced, f.read())
 
 
