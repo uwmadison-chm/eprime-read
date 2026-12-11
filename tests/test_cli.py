@@ -31,7 +31,8 @@ def run_cli(args, read_bytes=64):
     # is already closed, and that thread dies with "read of closed file".
     stderr = proc.stderr
     assert stderr is not None
-    err = stderr.read()
+    with stderr:
+        err = stderr.read()
     proc.wait()
     return err.decode("utf-8", "replace")
 
