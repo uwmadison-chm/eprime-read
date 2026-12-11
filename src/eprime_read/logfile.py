@@ -20,6 +20,9 @@ HEADER_END = "*** Header End ***"
 LEVEL_KEY = "Level"
 LEVEL_NAME_KEY = "LevelName"
 
+# Every log has a session frame at level 1, written after everything else.
+SESSION_LEVEL = 1
+
 logger = logging.getLogger(__name__)
 
 # Ruby: l_s.split(/: */, 2) -- a colon followed by any number of spaces.
@@ -53,10 +56,36 @@ class LogfileParser:
     def make_frames(self) -> None:
         self._read_levels()
         logger.debug("levels: %s", ", ".join(self.levels[1:]))
-        self.frames = self._frameify()
+        try:
+            self._frameify()
+        except DamagedFileError as e:
+            if not self.force:
+                raise
+            logger.warning(
+                "%s; keeping the %d frames read before it", e, len(self.frames)
+            )
         logger.debug("%d frames", len(self.frames))
+        self._check_complete()
         self._set_parents()
         self._set_counters()
+
+    def _check_complete(self) -> None:
+        """Refuse a log that stops before its session frame.
+
+        E-Prime writes the session frame last, so a log whose final frame is at
+        a deeper level was cut off: the frames that would have been its parents
+        -- and with them the session-level columns -- are missing. That does
+        not trip the unclosed-frame check when the cut falls between frames.
+        """
+        if not self.frames or self.frames[-1].level == SESSION_LEVEL:
+            return
+        message = (
+            "the log ends before its session frame, so it was probably cut "
+            "off; rows are missing their session and other parent columns"
+        )
+        if not self.force:
+            raise DamagedFileError(message)
+        logger.warning(message)
 
     def _read_levels(self) -> None:
         in_header = False
@@ -77,9 +106,14 @@ class LogfileParser:
                     self.levels.append(val or "")
         self._found_cols.levels = self.levels
 
-    def _frameify(self) -> list[Frame]:
+    def _frameify(self) -> None:
+        """Split the log into frames, appending each to self.frames as it closes.
+
+        Appending as we go, rather than returning a list at the end, means the
+        frames read before a failure are still there for --force to report.
+        """
         in_frame = False
-        frames = []
+        frames = self.frames
         frame = Frame(level=0)
         for line_number, line in enumerate(self._lines(), start=1):
             parts = _KV_SPLIT.split(line, maxsplit=1)
@@ -109,7 +143,6 @@ class LogfileParser:
                     self._found_cols.store(Column(key, frame.level))
         if in_frame:
             raise DamagedFileError("Last frame never closed")
-        return frames
 
     def _set_parents(self) -> None:
         # Parent frames are written *after* their children, so walking the frame
@@ -128,12 +161,5 @@ class LogfileParser:
     def to_rows(self) -> Table:
         """Return (columns, rows) where each row is a dict keyed by column name."""
         if not self.frames:
-            try:
-                self.make_frames()
-            except Exception:
-                if not self.force:
-                    raise
-                # With --force, whatever frames were built before the failure
-                # are what we report.
-
+            self.make_frames()
         return frames_to_rows(self.frames, self._found_cols, self.columns)

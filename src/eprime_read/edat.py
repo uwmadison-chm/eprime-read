@@ -179,8 +179,15 @@ def read_record_formats(data: bytes) -> dict[int, RecordFormat]:
     return formats
 
 
-def read_data(data: bytes, formats: dict[int, RecordFormat]) -> Record:
-    """Decode 1/stream_data into a tree of Records, returning the root."""
+def read_data(
+    data: bytes, formats: dict[int, RecordFormat], force: bool = False
+) -> Record:
+    """Decode 1/stream_data into a tree of Records, returning the root.
+
+    With `force`, a stream that stops decoding partway returns the records
+    read before that point -- each one complete, attached to its parent --
+    instead of raising. It still raises if not even the root record decodes.
+    """
     r = ArchiveReader(data)
     r.read_u32()
     r.read_u32()  # subject, repeated from stream_index
@@ -189,7 +196,7 @@ def read_data(data: bytes, formats: dict[int, RecordFormat]) -> Record:
     r.read_f64()  # session start, as an OLE Automation date
     r.read_bytes(28)
 
-    def read_record() -> Record:
+    def read_record(siblings: list[Record]) -> None:
         record_id = r.read_u32()
         group_id = r.read_u32()
         selector = r.read_u32()
@@ -219,28 +226,51 @@ def read_data(data: bytes, formats: dict[int, RecordFormat]) -> Record:
                     STRING_VALUE,
                 )
         record = Record(record_id, group_id, fmt.level, selector, values)
+        # Attached before its children are read, so that if they fail the
+        # record is still in the tree for --force to report.
+        siblings.append(record)
         # Zero child lists means a leaf, and no count follows at all.
         for _ in range(r.read_u32()):
             for _ in range(r.read_u16()):
                 r.read_class()
-                record.children.append(read_record())
-        return record
+                read_record(record.children)
 
-    root = read_record()
-    if r.remaining:
-        raise MfcError(f"{r.remaining} bytes left after the record tree")
-    return root
+    roots: list[Record] = []
+    try:
+        read_record(roots)
+        if r.remaining:
+            raise MfcError(f"{r.remaining} bytes left after the record tree")
+    except MfcError as e:
+        if not force or not roots:
+            raise
+        kept = sum(1 for _ in roots[0].walk())
+        logger.warning("%s; keeping the %d records read before it", e, kept)
+    return roots[0]
 
 
 class EdatFile:
     """The decoded metadata of an E-Prime binary data file."""
 
-    def __init__(self, path: StrPath) -> None:
+    def __init__(self, path: StrPath, force: bool = False) -> None:
+        """Open `path` and decode its metadata streams.
+
+        `force` applies to the record data only: the metadata is needed to make
+        sense of any of it, so damage there raises regardless.
+        """
         path = os.fspath(path)
         self.path = path
+        self.force = force
         if not olefile.isOleFile(path):
             raise UnknownTypeError(NOT_OLE)
         self.ole = olefile.OleFileIO(path)
+        try:
+            self._read_metadata()
+        except BaseException:
+            self.ole.close()
+            raise
+        self._root: Record | None = None
+
+    def _read_metadata(self) -> None:
         self.levels = read_levels(self._stream("stream_levels"))
         self.sessions = read_index(self._stream("stream_index"))
         self.variables = read_variables(self._stream("stream_variables"))
@@ -252,7 +282,6 @@ class EdatFile:
             len(self.variables),
             len(self.formats),
         )
-        self._root: Record | None = None
 
     def _stream(self, name: str) -> bytes:
         if not self.ole.exists(name):
@@ -294,7 +323,8 @@ class EdatFile:
     def records(self) -> Record:
         """The record tree, decoded lazily."""
         if self._root is None:
-            self._root = read_data(self._stream("1/stream_data"), self.formats)
+            data = self._stream("1/stream_data")
+            self._root = read_data(data, self.formats, force=self.force)
         return self._root
 
     def to_rows(self, columns: Iterable[str] | None = None) -> Table:
@@ -345,5 +375,5 @@ def read_edat_file(
 
     See `eprime_read.read` for the meaning of the arguments and return value.
     """
-    with EdatFile(path) as f:
+    with EdatFile(path, force=force) as f:
         return f.to_rows(columns=columns)
