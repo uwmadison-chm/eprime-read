@@ -27,7 +27,13 @@ def run_cli(args, read_bytes=64):
     assert stdout is not None  # Popen types this Optional; we asked for a pipe.
     stdout.read(read_bytes)
     stdout.close()
-    return proc.communicate()[1].decode("utf-8", "replace")
+    # Not communicate(): on Windows it starts a thread to drain stdout, which
+    # is already closed, and that thread dies with "read of closed file".
+    stderr = proc.stderr
+    assert stderr is not None
+    err = stderr.read()
+    proc.wait()
+    return err.decode("utf-8", "replace")
 
 
 def read_raw(path):
