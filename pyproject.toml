@@ -64,7 +64,7 @@ build-backend = "uv_build"
 # uv_build's sdist holds the package, pyproject.toml, README and license. Add
 # the format notes and the changelog. Tests and their E-Prime sample data stay
 # in git only: the samples are megabytes of fixtures nobody installing the
-# package needs (see tests/data/README.md). `just check-dist` makes sure.
+# package needs (see tests/data/README.md). `just build` makes sure.
 source-include = ["docs/**", "CHANGELOG.md"]
 
 [tool.ruff]

@@ -77,4 +77,4 @@ jobs:
       # Builds, runs twine's strict check, confirms no test data reached the
       # sdist, and runs the CLI from the wheel in a clean environment.
       - name: Build and check
-        run: uv run just check-dist
+        run: uv run just build
