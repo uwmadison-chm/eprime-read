@@ -4,12 +4,14 @@ import csv
 import os
 import signal
 import sys
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, TextIO
 
 from cyclopts import App, Parameter
 
 from . import __version__
+from ._typing import Row, StrPath
 from .dump import DEFAULT_HEX_BYTES, DEFAULT_LIMIT, dump_file
 from .errors import DamagedFileError, EprimeReadError
 from .reader import read
@@ -45,14 +47,14 @@ app = App(
 )
 
 
-def resolve_delimiter(text):
+def resolve_delimiter(text: str) -> str:
     """Turn a --delimiter value into the single character csv should use."""
     if text in DELIMITER_NAMES:
         return DELIMITER_NAMES[text]
     return DELIMITER_ESCAPES.get(text, text)
 
 
-def _validate_delimiter(type_, value):
+def _validate_delimiter(type_: object, value: str) -> None:
     """Reject delimiters at parse time, where cyclopts can format the error."""
     separator = resolve_delimiter(value)
     if len(separator) != 1:
@@ -69,7 +71,13 @@ Delimiter = Annotated[
 ]
 
 
-def write_delimited(stream, columns, rows, delimiter="\t", header=True):
+def write_delimited(
+    stream: TextIO,
+    columns: Sequence[str],
+    rows: Iterable[Row],
+    delimiter: str = "\t",
+    header: bool = True,
+) -> None:
     """Write columns/rows (a list of dicts) as a delimited file.
 
     Quoting follows csv's QUOTE_MINIMAL: a field is quoted only when it holds
@@ -83,7 +91,7 @@ def write_delimited(stream, columns, rows, delimiter="\t", header=True):
     writer.writerows([row.get(column) for column in columns] for row in rows)
 
 
-def read_column_file(path, delimiter="\t"):
+def read_column_file(path: StrPath, delimiter: str = "\t") -> list[str]:
     """Read the output column order from the first line of a delimited file.
 
     Parsed with the same delimiter as the output, so the usual way of building
@@ -96,7 +104,7 @@ def read_column_file(path, delimiter="\t"):
     return []
 
 
-def write_to_stdout(write):
+def write_to_stdout(write: Callable[[TextIO], None]) -> int:
     """Run `write(stdout)`, exiting quietly if the reader hangs up.
 
     `eprime-read convert big.edat | head` closes the pipe long before we are
@@ -117,7 +125,7 @@ def write_to_stdout(write):
     return 0
 
 
-def _untranslated_stdout():
+def _untranslated_stdout() -> None:
     """Stop the platform rewriting the line endings of delimited output.
 
     Windows turns every "\\n" written to a text stream into "\\r\\n", including
@@ -236,9 +244,10 @@ def dump(
         Bytes to show of a stream that has no decoder. 0 shows all.
     """
 
-    def emit(out):
-        for line in dump_file(str(file), stream, limit, hex_bytes):
-            out.write(line + "\n")
+    def emit(out: TextIO) -> None:
+        out.writelines(
+            line + "\n" for line in dump_file(file, stream, limit, hex_bytes)
+        )
 
     try:
         return write_to_stdout(emit)
@@ -254,7 +263,7 @@ def dump(
         return 1
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> int:
     """Entry point. Returns the exit code rather than raising SystemExit."""
     result = app(argv)
     return result if isinstance(result, int) else 0

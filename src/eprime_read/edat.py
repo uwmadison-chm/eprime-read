@@ -6,10 +6,14 @@ that stops making sense raises rather than returning a partial experiment. Use
 `eprime-read dump` (see dump.py) to find out where and why one stopped.
 """
 
+import os
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from typing import Self
 
 import olefile
 
+from ._typing import StrPath, Table
 from .errors import DamagedFileError, UnknownTypeError
 from .frames import Column, ColumnList, Frame, frames_to_rows, number_frames
 from .mfc import ArchiveReader, MfcError
@@ -64,9 +68,9 @@ class RecordFormat:
 
     selector: int
     level: int
-    fields: list
+    fields: list[str]
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         # A format can carry over a hundred field names; count them instead.
         return f"RecordFormat(level={self.level!r}, {len(self.fields)} fields)"
 
@@ -86,25 +90,25 @@ class Record:
     group_id: int
     level: int
     selector: int
-    values: dict
-    children: list = field(default_factory=list)
+    values: dict[str, str]
+    children: list[Self] = field(default_factory=list)
 
-    def is_leaf(self):
+    def is_leaf(self) -> bool:
         return not self.children
 
-    def walk(self):
+    def walk(self) -> Iterator[Self]:
         yield self
         for child in self.children:
             yield from child.walk()
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return (
             f"Record(level={self.level!r}, id={self.record_id!r}, "
             f"{len(self.children)} children)"
         )
 
 
-def read_levels(data):
+def read_levels(data: bytes) -> list[Level]:
     r = ArchiveReader(data)
     levels = []
     for _ in range(r.read_u16()):
@@ -121,7 +125,7 @@ def read_levels(data):
     return levels
 
 
-def read_index(data):
+def read_index(data: bytes) -> list[Session]:
     r = ArchiveReader(data)
     sessions = []
     for _ in range(r.read_u16()):
@@ -135,7 +139,7 @@ def read_index(data):
     return sessions
 
 
-def read_variables(data):
+def read_variables(data: bytes) -> list[Variable]:
     r = ArchiveReader(data)
     variables = []
     for _ in range(r.read_u16()):
@@ -147,14 +151,14 @@ def read_variables(data):
     return variables
 
 
-def _postorder(record):
+def _postorder(record: Record) -> Iterator[Record]:
     """Children before parents -- the order frames appear in the text export."""
     for child in record.children:
         yield from _postorder(child)
     yield record
 
 
-def read_record_formats(data):
+def read_record_formats(data: bytes) -> dict[int, RecordFormat]:
     """Return {selector: RecordFormat}. Selectors are what stream_data cites."""
     r = ArchiveReader(data)
     formats = {}
@@ -169,7 +173,7 @@ def read_record_formats(data):
     return formats
 
 
-def read_data(data, formats):
+def read_data(data: bytes, formats: dict[int, RecordFormat]) -> Record:
     """Decode 1/stream_data into a tree of Records, returning the root."""
     r = ArchiveReader(data)
     r.read_u32()
@@ -179,7 +183,7 @@ def read_data(data, formats):
     r.read_f64()  # session start, as an OLE Automation date
     r.read_bytes(28)
 
-    def read_record():
+    def read_record() -> Record:
         record_id = r.read_u32()
         group_id = r.read_u32()
         selector = r.read_u32()
@@ -217,7 +221,8 @@ def read_data(data, formats):
 class EdatFile:
     """The decoded metadata of an E-Prime binary data file."""
 
-    def __init__(self, path):
+    def __init__(self, path: StrPath) -> None:
+        path = os.fspath(path)
         self.path = path
         if not olefile.isOleFile(path):
             raise UnknownTypeError(NOT_OLE)
@@ -226,17 +231,17 @@ class EdatFile:
         self.sessions = read_index(self._stream("stream_index"))
         self.variables = read_variables(self._stream("stream_variables"))
         self.formats = read_record_formats(self._stream("stream_recordformat"))
-        self._root = None
+        self._root: Record | None = None
 
-    def _stream(self, name):
+    def _stream(self, name: str) -> bytes:
         if not self.ole.exists(name):
             raise DamagedFileError(f"no {name} stream")
         return self.ole.openstream(name).read()
 
-    def stream_names(self):
+    def stream_names(self) -> list[str]:
         return ["/".join(entry) for entry in self.ole.listdir(streams=True)]
 
-    def level_names(self):
+    def level_names(self) -> list[str]:
         """Level names indexed by level number, with index 0 blank.
 
         Session is level 1 and is not listed in stream_levels, matching the
@@ -249,7 +254,7 @@ class EdatFile:
             names.append(level.name)
         return names
 
-    def _session_identity(self):
+    def _session_identity(self) -> dict[str, str]:
         """Session fields E-Prime keeps in stream_index rather than in the records.
 
         The text export carries these as ordinary session-level columns, so add
@@ -265,13 +270,13 @@ class EdatFile:
             "Session": str(session.session),
         }
 
-    def records(self):
+    def records(self) -> Record:
         """The record tree, decoded lazily."""
         if self._root is None:
             self._root = read_data(self._stream("1/stream_data"), self.formats)
         return self._root
 
-    def to_rows(self, columns=None):
+    def to_rows(self, columns: Iterable[str] | None = None) -> Table:
         """Return (columns, rows), one row per leaf record.
 
         Frames are built the same way the text parser builds them, so both
@@ -279,8 +284,8 @@ class EdatFile:
         """
         levels = self.level_names()
         found = ColumnList(levels)
-        frames = []
-        by_record = {}
+        frames: list[Frame] = []
+        by_record: dict[int, Frame] = {}
 
         # Post-order matches the order frames appear in the text export, which
         # is what fixes column discovery order and the counters below.
@@ -302,16 +307,22 @@ class EdatFile:
         number_frames(frames, levels, found)
         return frames_to_rows(frames, found, columns)
 
-    def close(self):
+    def close(self) -> None:
         self.ole.close()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> None:
         self.close()
 
 
-def read_edat_file(path, columns=None, force=False):
+def read_edat_file(
+    path: StrPath, columns: Iterable[str] | None = None, force: bool = False
+) -> Table:
+    """Read an E-Prime binary data file, returning (columns, rows).
+
+    See `eprime_read.read` for the meaning of the arguments and return value.
+    """
     with EdatFile(path) as f:
         return f.to_rows(columns=columns)

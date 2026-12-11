@@ -6,7 +6,9 @@ identical, including the quirks noted inline.
 """
 
 import re
+from collections.abc import Iterable, Iterator
 
+from ._typing import Table
 from .errors import DamagedFileError
 from .frames import Column, ColumnList, Frame, frames_to_rows, number_frames
 
@@ -24,32 +26,34 @@ _KV_SPLIT = re.compile(r": *")
 class LogfileParser:
     """Parses an E-Prime log file into rows, one per leaf frame."""
 
-    def __init__(self, text, columns=None, force=False):
+    def __init__(
+        self, text: str, columns: Iterable[str] | None = None, force: bool = False
+    ) -> None:
         self.text = text
         self.columns = list(columns) if columns else None
         self.force = force
         self.levels = [""]  # Index 0 is intentionally blank.
-        self.frames = []
+        self.frames: list[Frame] = []
         self._found_cols = ColumnList()
 
     @staticmethod
-    def can_parse(text):
+    def can_parse(text: str) -> bool:
         first = text.split("\n", 1)[0]
         return HEADER_START in first
 
-    def _lines(self):
+    def _lines(self) -> Iterator[str]:
         # Split on "\n" (not splitlines) to match Ruby's each_line, then strip
         # the trailing "\r" along with surrounding whitespace.
         for line in self.text.split("\n"):
             yield line.strip().strip("\x00")
 
-    def make_frames(self):
+    def make_frames(self) -> None:
         self._read_levels()
         self.frames = self._frameify()
         self._set_parents()
         self._set_counters()
 
-    def _read_levels(self):
+    def _read_levels(self) -> None:
         in_header = False
         for line in self._lines():
             # Ruby splits on ': ' here (no limit), taking the first two fields.
@@ -68,7 +72,7 @@ class LogfileParser:
                     self.levels.append(val or "")
         self._found_cols.levels = self.levels
 
-    def _frameify(self):
+    def _frameify(self) -> list[Frame]:
         in_frame = False
         frames = []
         frame = Frame(level=0)
@@ -102,7 +106,7 @@ class LogfileParser:
             raise DamagedFileError("Last frame never closed")
         return frames
 
-    def _set_parents(self):
+    def _set_parents(self) -> None:
         # Parent frames are written *after* their children, so walking the frame
         # list backwards makes the most recent frame at level-1 the parent.
         parents = {}
@@ -110,13 +114,13 @@ class LogfileParser:
             parents[frame.level] = frame
             frame.set_parent(parents.get(frame.level - 1))
 
-    def _set_counters(self):
+    def _set_counters(self) -> None:
         number_frames(self.frames, self.levels, self._found_cols)
 
-    def leaf_frames(self):
+    def leaf_frames(self) -> list[Frame]:
         return [f for f in self.frames if f.is_leaf()]
 
-    def to_rows(self):
+    def to_rows(self) -> Table:
         """Return (columns, rows) where each row is a dict keyed by column name."""
         if not self.frames:
             try:

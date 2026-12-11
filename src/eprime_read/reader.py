@@ -1,9 +1,11 @@
 """Entry points for reading E-Prime data files into columns + rows."""
 
 import os
+from collections.abc import Iterable
 
 import olefile
 
+from ._typing import StrPath, Table
 from .edat import read_edat_file
 from .errors import UnknownTypeError
 from .logfile import LogfileParser
@@ -12,7 +14,7 @@ TEXT_SUFFIXES = (".txt",)
 BINARY_SUFFIXES = (".edat", ".edat2", ".edat3")
 
 
-def decode_text(raw):
+def decode_text(raw: bytes) -> str:
     """Decode an E-Prime text log. Newer versions write UTF-16LE with a BOM."""
     if raw.startswith(b"\xff\xfe"):
         return raw[2:].decode("utf-16-le")
@@ -23,7 +25,9 @@ def decode_text(raw):
         return raw.decode("cp1252")
 
 
-def read_text_file(path, columns=None, force=False):
+def read_text_file(
+    path: StrPath, columns: Iterable[str] | None = None, force: bool = False
+) -> Table:
     """Read an E-Prime text log (.txt), returning (columns, rows).
 
     See `read` for the meaning of the arguments and the return value.
@@ -38,13 +42,13 @@ def read_text_file(path, columns=None, force=False):
     return parser.to_rows()
 
 
-def is_binary(path):
+def is_binary(path: StrPath) -> bool:
     """Whether `path` should go to the .edat reader rather than the text one.
 
     The suffix decides when it is one E-Prime uses. Anything else is sniffed,
     so a renamed .edat still reads; what is not an OLE2 file is tried as text.
     """
-    suffix = os.path.splitext(path)[1].lower()
+    suffix = os.path.splitext(os.fspath(path))[1].lower()
     if suffix in BINARY_SUFFIXES:
         return True
     if suffix in TEXT_SUFFIXES:
@@ -52,7 +56,9 @@ def is_binary(path):
     return olefile.isOleFile(path)
 
 
-def read(path, columns=None, force=False):
+def read(
+    path: StrPath, columns: Iterable[str] | None = None, force: bool = False
+) -> Table:
     """Read an E-Prime file, returning (columns, rows).
 
     `path` is a str or os.PathLike naming a text log (.txt) or a binary data
@@ -70,7 +76,6 @@ def read(path, columns=None, force=False):
     (usually a trial). A value is None where the column does not apply at that
     row's level, and "" where E-Prime logged an empty string.
     """
-    path = os.fspath(path)
     if is_binary(path):
         return read_edat_file(path, columns=columns, force=force)
     return read_text_file(path, columns=columns, force=force)

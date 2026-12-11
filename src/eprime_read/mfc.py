@@ -24,6 +24,7 @@ lands at 108. Counting only classes desynchronizes the stream immediately.
 
 import struct
 from dataclasses import dataclass
+from typing import Literal
 
 from .errors import DamagedFileError
 
@@ -57,23 +58,23 @@ class ClassRef:
 class ArchiveReader:
     """Sequential reader over one MFC CArchive stream."""
 
-    def __init__(self, data, ansi_encoding=ANSI_ENCODING):
+    def __init__(self, data: bytes, ansi_encoding: str = ANSI_ENCODING) -> None:
         self.data = data
         self.pos = 0
         self.ansi_encoding = ansi_encoding
         # One store for classes and objects alike; index 0 is unused.
-        self.store = [None]
+        self.store: list[ClassRef | object | None] = [None]
 
     # -- low level ---------------------------------------------------------
 
     @property
-    def remaining(self):
+    def remaining(self) -> int:
         return len(self.data) - self.pos
 
-    def at_end(self):
+    def at_end(self) -> bool:
         return self.pos >= len(self.data)
 
-    def read_bytes(self, n):
+    def read_bytes(self, n: int) -> bytes:
         if self.pos + n > len(self.data):
             raise MfcError(
                 f"wanted {n} bytes at offset {self.pos}, only {self.remaining} remain"
@@ -82,24 +83,24 @@ class ArchiveReader:
         self.pos += n
         return chunk
 
-    def read_u8(self):
+    def read_u8(self) -> int:
         return self.read_bytes(1)[0]
 
-    def read_u16(self):
+    def read_u16(self) -> int:
         return struct.unpack_from("<H", self.read_bytes(2))[0]
 
-    def read_u32(self):
+    def read_u32(self) -> int:
         return struct.unpack_from("<I", self.read_bytes(4))[0]
 
-    def read_i32(self):
+    def read_i32(self) -> int:
         return struct.unpack_from("<i", self.read_bytes(4))[0]
 
-    def read_f64(self):
+    def read_f64(self) -> float:
         return struct.unpack_from("<d", self.read_bytes(8))[0]
 
     # -- MFC conventions ---------------------------------------------------
 
-    def read_length(self):
+    def read_length(self) -> int:
         """Read a CString length, following MFC's escalating encoding."""
         n = self.read_u8()
         if n < 0xFF:
@@ -109,7 +110,7 @@ class ArchiveReader:
             return n
         return self.read_u32()
 
-    def read_string(self):
+    def read_string(self) -> str:
         if self.data[self.pos : self.pos + 3] == UNICODE_MARKER:
             self.pos += 3
             count = self.read_length()
@@ -121,7 +122,13 @@ class ArchiveReader:
         count = self.read_length()
         return self.read_bytes(count).decode(self.ansi_encoding, errors="replace")
 
-    def read_class_tag(self):
+    def read_class_tag(
+        self,
+    ) -> (
+        tuple[Literal["null"], None]
+        | tuple[Literal["class"], ClassRef]
+        | tuple[Literal["backref"], int]
+    ):
         """Read an object tag, returning (kind, value).
 
         kind is one of "null", "class", or "backref". For "class" the value is
@@ -143,20 +150,20 @@ class ArchiveReader:
             index = tag & ~CLASS_TAG_BIT
             if index == BIG_OBJECT_TAG:
                 index = self.read_u32()
-            if index >= len(self.store) or not isinstance(self.store[index], ClassRef):
+            ref = self.store[index] if index < len(self.store) else None
+            if not isinstance(ref, ClassRef):
                 raise MfcError(
                     f"index {index} at offset {self.pos - 2} does not name a class"
                 )
-            ref = self.store[index]
             self.store.append(OBJECT)
             return "class", ref
         if tag == BIG_OBJECT_TAG:
             return "backref", self.read_u32()
         return "backref", tag
 
-    def read_class(self):
+    def read_class(self) -> ClassRef:
         """Read an object tag that is expected to name a class."""
         kind, value = self.read_class_tag()
-        if kind != "class":
+        if not isinstance(value, ClassRef):
             raise MfcError(f"expected a class tag at offset {self.pos}, got {kind}")
         return value
