@@ -26,7 +26,13 @@ from contextlib import suppress
 import olefile
 
 from ._typing import StrPath
-from .edat import NOT_OLE, VARIABLE_BLOCK_SIZE, RecordFormat, read_record_formats
+from .edat import (
+    NOT_OLE,
+    STRING_VALUE,
+    VARIABLE_BLOCK_SIZE,
+    RecordFormat,
+    read_record_formats,
+)
 from .errors import EprimeReadError, UnknownTypeError
 from .mfc import ArchiveReader, MfcError
 
@@ -218,7 +224,7 @@ def _probe_data(formats: dict[int, RecordFormat], limit: int) -> Probe:
                 r.read_class()
                 value_type = r.read_u16()
                 value = r.read_string()
-                if value_type != 4:
+                if value_type != STRING_VALUE:
                     # 4 (string) in every sample so far, so anything else is
                     # worth seeing even when the record itself is not printed.
                     yield f"!! {name}: unexpected value type {value_type} ({value!r})"

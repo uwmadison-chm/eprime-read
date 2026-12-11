@@ -1,5 +1,6 @@
 """Entry points for reading E-Prime data files into columns + rows."""
 
+import logging
 import os
 from collections.abc import Iterable
 
@@ -9,6 +10,8 @@ from ._typing import StrPath, Table
 from .edat import read_edat_file
 from .errors import UnknownTypeError
 from .logfile import LogfileParser
+
+logger = logging.getLogger(__name__)
 
 TEXT_SUFFIXES = (".txt",)
 BINARY_SUFFIXES = (".edat", ".edat2", ".edat3")
@@ -22,6 +25,7 @@ def decode_text(raw: bytes) -> str:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
         # E-Prime's pre-Unicode files are Windows ANSI.
+        logger.debug("not UTF-8; decoding as cp1252")
         return raw.decode("cp1252")
 
 
@@ -77,5 +81,7 @@ def read(
     row's level, and "" where E-Prime logged an empty string.
     """
     if is_binary(path):
+        logger.debug("reading %s as an E-Prime binary file", path)
         return read_edat_file(path, columns=columns, force=force)
+    logger.debug("reading %s as an E-Prime text log", path)
     return read_text_file(path, columns=columns, force=force)

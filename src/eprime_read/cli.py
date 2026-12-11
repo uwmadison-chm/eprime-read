@@ -1,6 +1,7 @@
 """Command-line conversion and inspection of E-Prime files."""
 
 import csv
+import logging
 import os
 import signal
 import sys
@@ -69,6 +70,53 @@ Delimiter = Annotated[
     str,
     Parameter(name=["-d", "--delimiter"], validator=_validate_delimiter),
 ]
+
+# Flags only: there is no --no-verbose to speak of.
+Verbose = Annotated[bool, Parameter(name=["-v", "--verbose"], negative="")]
+Quiet = Annotated[bool, Parameter(name=["-q", "--quiet"], negative="")]
+
+
+class _CurrentFile(logging.Filter):
+    """Prefix each log line with the file being read, as errors already are."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.source = str(self.path) if self.path is not None else app.name
+        return True
+
+
+_current_file = _CurrentFile()
+_handler: logging.Handler | None = None
+
+
+def _configure_logging(verbose: bool, quiet: bool) -> None:
+    """Send the library's log records to stderr, at the level asked for.
+
+    Only the eprime_read logger is touched, never the root logger. Each call
+    replaces the handler the previous one installed, so calling main() more
+    than once (as the tests do) does not print every line twice.
+    """
+    global _handler
+    logger = logging.getLogger("eprime_read")
+    if _handler is not None:
+        logger.removeHandler(_handler)
+    _handler = logging.StreamHandler(sys.stderr)
+    _handler.addFilter(_current_file)
+    _handler.setFormatter(logging.Formatter("%(source)s: %(levelname)s: %(message)s"))
+    if verbose:
+        _handler.setLevel(logging.DEBUG)
+    elif quiet:
+        _handler.setLevel(logging.ERROR)
+    else:
+        _handler.setLevel(logging.WARNING)
+    # The logger's own level only needs lowering for --verbose; otherwise leave
+    # it unset so whoever embeds us keeps control of it.
+    logger.setLevel(logging.DEBUG if verbose else logging.NOTSET)
+    logger.addHandler(_handler)
+    _current_file.path = None
 
 
 def write_delimited(
@@ -149,6 +197,8 @@ def convert(
     delimiter: Delimiter = "tab",
     header: bool = True,
     force: Annotated[bool, Parameter(name=["-f", "--force"])] = False,
+    verbose: Verbose = False,
+    quiet: Quiet = False,
 ) -> int:
     """Convert E-Prime files to delimited text.
 
@@ -170,7 +220,12 @@ def convert(
         Write the column-name row.
     force
         Keep processing even when a file appears damaged.
+    verbose
+        Report what each file contains as it is read.
+    quiet
+        Report errors only, not warnings about damaged files.
     """
+    _configure_logging(verbose, quiet)
     separator = resolve_delimiter(delimiter)
 
     column_order = None
@@ -187,6 +242,7 @@ def convert(
     for path in files:
         # Errors the readers raise on purpose, and files that cannot be opened,
         # become one line each. Anything else is a bug and keeps its traceback.
+        _current_file.path = path
         try:
             file_columns, rows = read(path, columns=column_order, force=force)
         except DamagedFileError as e:
@@ -225,6 +281,8 @@ def dump(
     stream: Annotated[str | None, Parameter(name=["-s", "--stream"])] = None,
     limit: Annotated[int, Parameter(name=["-n", "--limit"])] = DEFAULT_LIMIT,
     hex_bytes: int = DEFAULT_HEX_BYTES,
+    verbose: Verbose = False,
+    quiet: Quiet = False,
 ) -> int:
     """Dump the internal layout of an E-Prime binary file.
 
@@ -242,7 +300,13 @@ def dump(
         Items to print per stream before summarizing the rest. 0 shows all.
     hex_bytes
         Bytes to show of a stream that has no decoder. 0 shows all.
+    verbose
+        Report debugging detail on stderr.
+    quiet
+        Report errors only.
     """
+    _configure_logging(verbose, quiet)
+    _current_file.path = file
 
     def emit(out: TextIO) -> None:
         out.writelines(

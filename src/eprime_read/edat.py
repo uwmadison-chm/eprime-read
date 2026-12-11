@@ -6,6 +6,7 @@ that stops making sense raises rather than returning a partial experiment. Use
 `eprime-read dump` (see dump.py) to find out where and why one stopped.
 """
 
+import logging
 import os
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
@@ -17,6 +18,8 @@ from ._typing import StrPath, Table
 from .errors import DamagedFileError, UnknownTypeError
 from .frames import Column, ColumnList, Frame, frames_to_rows, number_frames
 from .mfc import ArchiveReader, MfcError
+
+logger = logging.getLogger(__name__)
 
 # Fixed-size trailing block on each variable descriptor. Contents not yet known,
 # but the size is consistent across every sample of all three generations.
@@ -31,6 +34,9 @@ SESSION_LEVEL = 1
 # damaged file that says 4294967295 would otherwise allocate until the process
 # dies, rather than reporting that it is damaged.
 MAX_LEVEL = 100
+
+# The type every value in stream_data has had in every sample so far.
+STRING_VALUE = 4
 
 NOT_OLE = "not an OLE2 compound document, so not an .edat/.edat2/.edat3 file"
 
@@ -202,8 +208,16 @@ def read_data(data: bytes, formats: dict[int, RecordFormat]) -> Record:
         values = {}
         for name in fmt.fields:
             r.read_class()
-            r.read_u16()  # value type; 4 (string) in every sample so far
+            value_type = r.read_u16()
             values[name] = r.read_string()
+            if value_type != STRING_VALUE:
+                logger.warning(
+                    "%s: value type %d where %d (string) was expected; "
+                    "reading it as a string anyway",
+                    name,
+                    value_type,
+                    STRING_VALUE,
+                )
         record = Record(record_id, group_id, fmt.level, selector, values)
         # Zero child lists means a leaf, and no count follows at all.
         for _ in range(r.read_u32()):
@@ -231,6 +245,13 @@ class EdatFile:
         self.sessions = read_index(self._stream("stream_index"))
         self.variables = read_variables(self._stream("stream_variables"))
         self.formats = read_record_formats(self._stream("stream_recordformat"))
+        logger.debug(
+            "%d levels, %d sessions, %d variables, %d record formats",
+            len(self.levels),
+            len(self.sessions),
+            len(self.variables),
+            len(self.formats),
+        )
         self._root: Record | None = None
 
     def _stream(self, name: str) -> bytes:

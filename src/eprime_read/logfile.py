@@ -5,6 +5,7 @@ library, whose output is verified against E-DataAid. Semantics are deliberately
 identical, including the quirks noted inline.
 """
 
+import logging
 import re
 from collections.abc import Iterable, Iterator
 
@@ -18,6 +19,8 @@ HEADER_START = "*** Header Start ***"
 HEADER_END = "*** Header End ***"
 LEVEL_KEY = "Level"
 LEVEL_NAME_KEY = "LevelName"
+
+logger = logging.getLogger(__name__)
 
 # Ruby: l_s.split(/: */, 2) -- a colon followed by any number of spaces.
 _KV_SPLIT = re.compile(r": *")
@@ -49,7 +52,9 @@ class LogfileParser:
 
     def make_frames(self) -> None:
         self._read_levels()
+        logger.debug("levels: %s", ", ".join(self.levels[1:]))
         self.frames = self._frameify()
+        logger.debug("%d frames", len(self.frames))
         self._set_parents()
         self._set_counters()
 
