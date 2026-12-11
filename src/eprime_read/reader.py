@@ -5,14 +5,11 @@ import os
 import olefile
 
 from .edat import read_edat_file
+from .errors import UnknownTypeError
 from .logfile import LogfileParser
 
 TEXT_SUFFIXES = (".txt",)
 BINARY_SUFFIXES = (".edat", ".edat2", ".edat3")
-
-
-class UnknownTypeError(Exception):
-    """Raised when a file's type can't be determined."""
 
 
 def decode_text(raw):

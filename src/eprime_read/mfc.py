@@ -25,6 +25,8 @@ lands at 108. Counting only classes desynchronizes the stream immediately.
 import struct
 from dataclasses import dataclass
 
+from .errors import DamagedFileError
+
 UNICODE_MARKER = b"\xff\xfe\xff"
 
 NULL_TAG = 0x0000
@@ -40,7 +42,7 @@ OBJECT = object()
 ANSI_ENCODING = "cp1252"
 
 
-class MfcError(Exception):
+class MfcError(DamagedFileError):
     """Raised when a stream does not decode as MFC CArchive data."""
 
 
@@ -111,7 +113,11 @@ class ArchiveReader:
         if self.data[self.pos : self.pos + 3] == UNICODE_MARKER:
             self.pos += 3
             count = self.read_length()
-            return self.read_bytes(count * 2).decode("utf-16-le")
+            start = self.pos
+            try:
+                return self.read_bytes(count * 2).decode("utf-16-le")
+            except UnicodeDecodeError as e:
+                raise MfcError(f"string at offset {start} is not UTF-16: {e}") from e
         count = self.read_length()
         return self.read_bytes(count).decode(self.ansi_encoding, errors="replace")
 

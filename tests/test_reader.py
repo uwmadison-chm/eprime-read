@@ -39,3 +39,18 @@ def test_other_files_are_not_eprime(tmp_path):
     other.write_text("a,b\n1,2\n")
     with pytest.raises(UnknownTypeError):
         read(other)
+
+
+def test_errors_share_a_base_class():
+    from eprime_read import DamagedFileError, EprimeReadError, MfcError
+
+    assert issubclass(UnknownTypeError, EprimeReadError)
+    assert issubclass(DamagedFileError, EprimeReadError)
+    assert issubclass(MfcError, DamagedFileError)
+
+
+def test_edat_suffix_on_a_text_file_is_unknown_type(tmp_path):
+    bogus = tmp_path / "bogus.edat"
+    bogus.write_text("not OLE2\n")
+    with pytest.raises(UnknownTypeError, match="OLE2"):
+        read(bogus)

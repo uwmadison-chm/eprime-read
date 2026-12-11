@@ -24,7 +24,8 @@ from contextlib import suppress
 
 import olefile
 
-from .edat import VARIABLE_BLOCK_SIZE, read_record_formats
+from .edat import NOT_OLE, VARIABLE_BLOCK_SIZE, read_record_formats
+from .errors import EprimeReadError, UnknownTypeError
 from .mfc import ArchiveReader, MfcError
 
 # Bytes to show for a stream with no probe of its own.
@@ -48,7 +49,7 @@ HEX_COLUMNS = 16
 INDENT = "  "
 
 
-class UnknownStreamError(Exception):
+class UnknownStreamError(EprimeReadError):
     """Raised when the requested stream is not in the file."""
 
 
@@ -257,9 +258,7 @@ def dump_file(path, stream=None, limit=DEFAULT_LIMIT, hex_bytes=DEFAULT_HEX_BYTE
     Both take 0 to mean "no limit".
     """
     if not olefile.isOleFile(path):
-        raise MfcError(
-            "not an OLE2 compound document, so not an .edat/.edat2/.edat3 file"
-        )
+        raise UnknownTypeError(NOT_OLE)
 
     ole = olefile.OleFileIO(path)
     try:

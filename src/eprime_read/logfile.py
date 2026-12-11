@@ -7,6 +7,7 @@ identical, including the quirks noted inline.
 
 import re
 
+from .errors import DamagedFileError
 from .frames import Column, ColumnList, Frame, frames_to_rows, number_frames
 
 FRAME_START = "*** LogFrame Start ***"
@@ -18,10 +19,6 @@ LEVEL_NAME_KEY = "LevelName"
 
 # Ruby: l_s.split(/: */, 2) -- a colon followed by any number of spaces.
 _KV_SPLIT = re.compile(r": *")
-
-
-class DamagedFileError(Exception):
-    """Raised when a log frame is opened but never closed."""
 
 
 class LogfileParser:
@@ -75,14 +72,19 @@ class LogfileParser:
         in_frame = False
         frames = []
         frame = Frame(level=0)
-        for line in self._lines():
+        for line_number, line in enumerate(self._lines(), start=1):
             parts = _KV_SPLIT.split(line, maxsplit=1)
             key = parts[0]
             val = parts[1] if len(parts) > 1 else None
 
             if not in_frame:
                 if key == LEVEL_KEY and val is not None:
-                    frame.level = int(val)
+                    try:
+                        frame.level = int(val)
+                    except ValueError:
+                        raise DamagedFileError(
+                            f"line {line_number}: level {val!r} is not a number"
+                        ) from None
                 elif key == FRAME_START:
                     in_frame = True
             else:

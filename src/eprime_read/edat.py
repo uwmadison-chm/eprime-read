@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 import olefile
 
+from .errors import DamagedFileError, UnknownTypeError
 from .frames import Column, ColumnList, Frame, frames_to_rows, number_frames
 from .mfc import ArchiveReader, MfcError
 
@@ -26,6 +27,8 @@ SESSION_LEVEL = 1
 # damaged file that says 4294967295 would otherwise allocate until the process
 # dies, rather than reporting that it is damaged.
 MAX_LEVEL = 100
+
+NOT_OLE = "not an OLE2 compound document, so not an .edat/.edat2/.edat3 file"
 
 
 @dataclass(slots=True)
@@ -181,7 +184,12 @@ def read_data(data, formats):
         group_id = r.read_u32()
         selector = r.read_u32()
         count = r.read_u16()
-        fmt = formats[selector]
+        fmt = formats.get(selector)
+        if fmt is None:
+            known = ", ".join(str(s) for s in sorted(formats))
+            raise MfcError(
+                f"record cites format {selector}, which is not one of: {known}"
+            )
         if count != len(fmt.fields):
             raise MfcError(
                 f"record cites format {selector} with {count} fields, "
@@ -211,6 +219,8 @@ class EdatFile:
 
     def __init__(self, path):
         self.path = path
+        if not olefile.isOleFile(path):
+            raise UnknownTypeError(NOT_OLE)
         self.ole = olefile.OleFileIO(path)
         self.levels = read_levels(self._stream("stream_levels"))
         self.sessions = read_index(self._stream("stream_index"))
@@ -219,6 +229,8 @@ class EdatFile:
         self._root = None
 
     def _stream(self, name):
+        if not self.ole.exists(name):
+            raise DamagedFileError(f"no {name} stream")
         return self.ole.openstream(name).read()
 
     def stream_names(self):

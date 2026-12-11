@@ -286,3 +286,11 @@ def test_bad_invocation_exits_nonzero(args):
     with pytest.raises(SystemExit) as exit_info:
         main(args)
     assert exit_info.value.code != 0
+
+
+def test_missing_file_reports_and_exits_nonzero(tmp_path, capsys):
+    missing = tmp_path / "missing.txt"
+    assert main(["convert", str(missing)]) == 1
+    err = capsys.readouterr().err
+    assert str(missing) in err
+    assert "Traceback" not in err

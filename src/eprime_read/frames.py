@@ -9,6 +9,8 @@ the per-level counters.
 
 from dataclasses import dataclass
 
+from .errors import DamagedFileError
+
 
 # frozen, not merely slotted: ColumnList keeps these in a set, and a plain
 # dataclass sets __hash__ to None as soon as it generates __eq__.
@@ -74,8 +76,9 @@ class ColumnList:
 
     def store(self, col):
         if col.level >= len(self.levels) or col.level < 1:
-            raise IndexError(
-                f"Level {col.level} must be between 1 and {len(self.levels) - 1}"
+            raise DamagedFileError(
+                f"{col.name!r} logged at level {col.level}, but the file "
+                f"declares levels 1 to {len(self.levels) - 1}"
             )
         if col in self._seen:
             return

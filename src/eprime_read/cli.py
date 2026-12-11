@@ -11,6 +11,7 @@ from cyclopts import App, Parameter
 
 from . import __version__
 from .dump import DEFAULT_HEX_BYTES, DEFAULT_LIMIT, dump_file
+from .errors import DamagedFileError, EprimeReadError
 from .reader import read
 
 # What a shell reports when a process dies of SIGPIPE. Windows has no SIGPIPE,
@@ -176,14 +177,20 @@ def convert(
     seen = set(merged_columns)
     all_rows = []
     for path in files:
+        # Errors the readers raise on purpose, and files that cannot be opened,
+        # become one line each. Anything else is a bug and keeps its traceback.
         try:
-            file_columns, rows = read(str(path), columns=column_order, force=force)
-        # A damaged file can fail in any number of ways down in the decoders.
-        # This is the CLI boundary, so turn all of them into one line of advice
-        # rather than a traceback.
-        except Exception as e:  # noqa: BLE001
+            file_columns, rows = read(path, columns=column_order, force=force)
+        except DamagedFileError as e:
             sys.stderr.write(f"{path}: {e}\n")
-            sys.stderr.write("Use --force to try processing anyhow\n")
+            if not force:
+                sys.stderr.write("Use --force to try processing anyhow\n")
+            return 1
+        except EprimeReadError as e:
+            sys.stderr.write(f"{path}: {e}\n")
+            return 1
+        except OSError as e:
+            sys.stderr.write(f"{path}: {e.strerror or e}\n")
             return 1
         for column in file_columns:
             if column not in seen:
@@ -235,12 +242,15 @@ def dump(
 
     try:
         return write_to_stdout(emit)
-    # Same boundary rule as convert: a broken file is what this command is for,
-    # so report it on one line instead of unwinding a traceback at the user.
-    # Whatever was printed before the failure stays printed -- that is the part
-    # worth reading.
-    except Exception as e:  # noqa: BLE001
+    # Same boundary rule as convert. Damage inside a stream is caught by the
+    # probes and reported in the listing; what reaches here is a file that is
+    # not OLE2, a --stream that does not exist, or one that cannot be opened.
+    # Whatever was printed before the failure stays printed.
+    except EprimeReadError as e:
         sys.stderr.write(f"{file}: {e}\n")
+        return 1
+    except OSError as e:
+        sys.stderr.write(f"{file}: {e.strerror or e}\n")
         return 1
 
 
