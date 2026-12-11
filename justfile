@@ -1,4 +1,4 @@
-# Task runner for eprime_reader.
+# Task runner for eprime-read.
 #
 # Everything goes through `uv run`, which resolves and syncs the project
 # environment from uv.lock on demand. No venv needs to be active, and none of
@@ -54,7 +54,27 @@ test-all:
 
 # Build the sdist and wheel into dist/.
 build: check test
+    rm -rf dist
     uv build
+
+# Build, then check the result as PyPI and a fresh install will see it.
+check-dist:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf dist
+    uv build
+    uvx twine check --strict dist/*
+    # Tests and sample data live in git only; see tests/data/README.md.
+    if tar tzf dist/*.tar.gz | grep -E '^[^/]+/tests/'; then
+        echo "error: the sdist contains test files" >&2
+        exit 1
+    fi
+    # Install the wheel alone, away from the project, and use it.
+    wheel=(dist/*.whl)
+    uv run --isolated --no-project --with "${wheel[0]}" eprime-read --version
+    uv run --isolated --no-project --with "${wheel[0]}" \
+        eprime-read convert tests/data/inputs/PainPracticeRegression-13-1.edat >/dev/null
+    echo "dist/ is good"
 
 # Install or update the development environment.
 sync:
