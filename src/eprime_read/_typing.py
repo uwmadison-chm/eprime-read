@@ -14,3 +14,6 @@ Table: TypeAlias = tuple[list[str], list[Row]]
 
 StrPath: TypeAlias = str | os.PathLike[str]
 """A file path, as a string or a path-like object."""
+
+FileSource: TypeAlias = StrPath | bytes
+"""A file path, or a whole file's contents already in memory."""

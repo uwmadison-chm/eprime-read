@@ -1,4 +1,4 @@
-"""Damaged files: what is refused without --force, and what --force keeps.
+"""Damaged files: what is refused without force=True, and what it keeps.
 
 Each damaged file is made from a good sample at test time, so nothing broken
 has to be committed and the damage is spelled out next to the assertions.
@@ -118,21 +118,63 @@ def test_edat_file_is_closed_when_metadata_fails(inputs, tmp_path, monkeypatch):
     assert closed
 
 
-# -- the CLI -----------------------------------------------------------------
+# -- the CLI ---------------------------------------------------------------
 
 
-def test_cli_suggests_force_only_when_not_given(inputs, tmp_path, capsys):
-    damaged = _cut_text(inputs / TEXT, tmp_path / "cut.txt", mid_frame=False)
-    assert main(["convert", str(damaged)]) == 1
-    assert "--force" in capsys.readouterr().err
-
-    assert main(["convert", "-f", str(damaged)]) == 0
+def test_cli_converts_damaged_input_and_exits_2(inputs, tmp_path, capsys):
+    damaged = _cut_text(inputs / TEXT, tmp_path / "cut.txt", mid_frame=True)
+    out = tmp_path / "out.tsv"
+    assert main(["convert", str(damaged), "-o", str(out)]) == 2
     err = capsys.readouterr().err
-    assert "--force" not in err
-    assert f"{damaged}: WARNING:" in err
+    assert f"{damaged}: warning: Last frame never closed" in err
+    assert "output is incomplete" in err
+    assert len(out.read_text(encoding="utf-8").splitlines()) > 1
 
 
-def test_quiet_hides_force_warnings(inputs, tmp_path, capsys):
+def test_cli_batch_keeps_good_files_when_one_is_damaged(inputs, tmp_path, capsys):
     damaged = _cut_text(inputs / TEXT, tmp_path / "cut.txt", mid_frame=False)
-    assert main(["convert", "-f", "-q", str(damaged)]) == 0
+    out = tmp_path / "out.tsv"
+    args = ["convert", str(damaged), str(inputs / BINARY), "-o", str(out)]
+    assert main(args) == 2
+    _, good_rows = read(inputs / BINARY)
+    lines = out.read_text(encoding="utf-8").splitlines()
+    assert len(lines) > len(good_rows) + 1  # header, damaged rows, good rows
+
+
+def test_cli_batch_skips_unreadable_files(inputs, tmp_path, capsys):
+    missing = tmp_path / "missing.txt"
+    out = tmp_path / "out.tsv"
+    assert main(["convert", str(missing), str(inputs / TEXT), "-o", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert f"{missing}: error:" in err
+    assert out.exists()
+
+
+def test_cli_writes_nothing_when_nothing_could_be_read(tmp_path, capsys):
+    out = tmp_path / "out.tsv"
+    assert main(["convert", str(tmp_path / "missing.txt"), "-o", str(out)]) == 1
+    assert not out.exists()
+    assert "nothing written" in capsys.readouterr().err
+
+
+def test_strict_writes_nothing_for_damaged_input(inputs, tmp_path, capsys):
+    damaged = _cut_text(inputs / TEXT, tmp_path / "cut.txt", mid_frame=False)
+    out = tmp_path / "out.tsv"
+    args = ["convert", "--strict", str(inputs / BINARY), str(damaged), "-o", str(out)]
+    assert main(args) == 1
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert f"{damaged}: error:" in err
+    assert "--strict" in err
+
+
+def test_force_is_gone(inputs, capsys):
+    """Best-effort reading is the default, so the old flag is an unknown option."""
+    assert main(["convert", "-f", str(inputs / TEXT)]) != 0
+
+
+def test_quiet_hides_damage_warnings_but_not_the_exit_status(inputs, tmp_path, capsys):
+    damaged = _cut_text(inputs / TEXT, tmp_path / "cut.txt", mid_frame=False)
+    out = tmp_path / "out.tsv"
+    assert main(["convert", "-q", str(damaged), "-o", str(out)]) == 2
     assert capsys.readouterr().err == ""

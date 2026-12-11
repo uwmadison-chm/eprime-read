@@ -6,7 +6,7 @@ from importlib.metadata import version as _version
 from .edat import EdatFile, read_edat_file
 from .errors import DamagedFileError, EprimeReadError, UnknownTypeError
 from .mfc import MfcError
-from .reader import read, read_text_file
+from .reader import merge_tables, read, read_all, read_text_file
 
 # pyproject.toml is the only place the version is written; bump it with
 # `uv version --bump patch|minor|major`.
@@ -23,7 +23,9 @@ __all__ = [
     "EprimeReadError",
     "MfcError",
     "UnknownTypeError",
+    "merge_tables",
     "read",
+    "read_all",
     "read_edat_file",
     "read_text_file",
 ]

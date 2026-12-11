@@ -26,12 +26,13 @@ from pathlib import Path
 
 import olefile
 
-from ._typing import StrPath
+from ._typing import FileSource
 from .edat import (
     NOT_OLE,
     STRING_VALUE,
     VARIABLE_BLOCK_SIZE,
     RecordFormat,
+    is_ole,
     read_record_formats,
 )
 from .errors import EprimeReadError, UnknownTypeError
@@ -265,22 +266,26 @@ def _probe_for(name: str, formats: dict[int, RecordFormat], limit: int) -> Probe
 
 
 def dump_file(
-    path: StrPath,
+    source: FileSource,
     stream: str | None = None,
     limit: int = DEFAULT_LIMIT,
     hex_bytes: int = DEFAULT_HEX_BYTES,
+    name: str | None = None,
 ) -> Iterator[str]:
     """Yield a forensic listing of an E-Prime binary file, line by line.
 
-    `stream` restricts the listing to one stream; `limit` caps how many items
-    each probe prints, and `hex_bytes` how much of an undecoded stream is shown.
-    Both take 0 to mean "no limit".
+    `source` is a path or the file's bytes. `stream` restricts the listing to
+    one stream; `limit` caps how many items each probe prints, and `hex_bytes`
+    how much of an undecoded stream is shown. Both take 0 to mean "no limit".
+    `name` labels the file in the first line; it defaults to the file name.
     """
-    path = os.fspath(path)
-    if not olefile.isOleFile(path):
+    if not isinstance(source, bytes):
+        source = os.fspath(source)
+        name = name or Path(source).name
+    if not is_ole(source):
         raise UnknownTypeError(NOT_OLE)
 
-    ole = olefile.OleFileIO(path)
+    ole = olefile.OleFileIO(source)
     try:
         names = ["/".join(entry) for entry in ole.listdir(streams=True)]
 
@@ -292,7 +297,7 @@ def dump_file(
                 f"no stream named {stream!r}. Available streams: {', '.join(names)}"
             )
 
-        yield f"{Path(path).name}: OLE2 compound document, {len(names)} streams"
+        yield f"{name or 'input'}: OLE2 compound document, {len(names)} streams"
 
         # 1/stream_data cannot be read without these, but a file whose formats
         # are unreadable is exactly the sort this command exists for, so a

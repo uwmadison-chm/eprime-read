@@ -14,7 +14,7 @@ from typing import Self
 
 import olefile
 
-from ._typing import StrPath, Table
+from ._typing import FileSource, Table
 from .errors import DamagedFileError, UnknownTypeError
 from .frames import Column, ColumnList, Frame, frames_to_rows, number_frames
 from .mfc import ArchiveReader, MfcError
@@ -112,6 +112,13 @@ class Record:
             f"Record(level={self.level!r}, id={self.record_id!r}, "
             f"{len(self.children)} children)"
         )
+
+
+def is_ole(source: FileSource) -> bool:
+    """Whether `source` (a path, or a file's bytes) starts like an OLE2 file."""
+    if isinstance(source, bytes):
+        return olefile.isOleFile(data=source)
+    return olefile.isOleFile(os.fspath(source))
 
 
 def read_levels(data: bytes) -> list[Level]:
@@ -227,7 +234,7 @@ def read_data(
                 )
         record = Record(record_id, group_id, fmt.level, selector, values)
         # Attached before its children are read, so that if they fail the
-        # record is still in the tree for --force to report.
+        # record is still in the tree for force=True to report.
         siblings.append(record)
         # Zero child lists means a leaf, and no count follows at all.
         for _ in range(r.read_u32()):
@@ -251,18 +258,20 @@ def read_data(
 class EdatFile:
     """The decoded metadata of an E-Prime binary data file."""
 
-    def __init__(self, path: StrPath, force: bool = False) -> None:
-        """Open `path` and decode its metadata streams.
+    def __init__(self, source: FileSource, force: bool = False) -> None:
+        """Open `source` -- a path, or the file's bytes -- and decode its metadata.
 
         `force` applies to the record data only: the metadata is needed to make
         sense of any of it, so damage there raises regardless.
         """
-        path = os.fspath(path)
-        self.path = path
+        if not isinstance(source, bytes):
+            source = os.fspath(source)
+        # None when the file was handed over as bytes.
+        self.path = None if isinstance(source, bytes) else source
         self.force = force
-        if not olefile.isOleFile(path):
+        if not is_ole(source):
             raise UnknownTypeError(NOT_OLE)
-        self.ole = olefile.OleFileIO(path)
+        self.ole = olefile.OleFileIO(source)
         try:
             self._read_metadata()
         except BaseException:
@@ -369,11 +378,12 @@ class EdatFile:
 
 
 def read_edat_file(
-    path: StrPath, columns: Iterable[str] | None = None, force: bool = False
+    source: FileSource, columns: Iterable[str] | None = None, force: bool = False
 ) -> Table:
     """Read an E-Prime binary data file, returning (columns, rows).
 
-    See `eprime_read.read` for the meaning of the arguments and return value.
+    `source` is a path or the file's bytes. See `eprime_read.read` for the
+    other arguments and the return value.
     """
-    with EdatFile(path, force=force) as f:
+    with EdatFile(source, force=force) as f:
         return f.to_rows(columns=columns)

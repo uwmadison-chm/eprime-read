@@ -110,7 +110,7 @@ class LogfileParser:
         """Split the log into frames, appending each to self.frames as it closes.
 
         Appending as we go, rather than returning a list at the end, means the
-        frames read before a failure are still there for --force to report.
+        frames read before a failure are still there for force=True to report.
         """
         in_frame = False
         frames = self.frames
