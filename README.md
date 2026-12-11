@@ -34,9 +34,10 @@ Requires Python 3.11 or newer.
 eprime-read convert session.edat
 eprime-read convert -o merged.tsv *.edat3          # several files, one table
 eprime-read convert -d comma -o out.csv *.txt      # as CSV
+cat session.txt | eprime-read convert -            # from standard input
 ```
 
-`eprime-read convert` converts one or more files into a delimited format, similar to PST's utilities. Multiple files are merged into one table: columns are kept in the order they are first seen, and rows are concatenated. Output goes to standard output unless `-o` names a file, and is always UTF-8 with `\n` line endings.
+`eprime-read convert` converts one or more files into a delimited format, similar to PST's utilities. Multiple files are merged into one table: columns are kept in the order they are first seen, and rows are concatenated. Output goes to standard output unless `-o` names a file, and is always UTF-8 with `\n` line endings. A file named `-` is standard input, and `-o -` is standard output. `-o` refuses to overwrite one of the input files.
 
 `-d`/`--delimiter` takes a single character or one of `tab` (the default), `comma`, `semicolon`, `pipe`, `space`. Values are quoted only when they contain the delimiter, a double quote, or a line break.
 
@@ -44,7 +45,16 @@ eprime-read convert -d comma -o out.csv *.txt      # as CSV
 
 `-c`/`--columns` fixes the output column order from the first line of a delimited file, which is read with the same delimiter as the output, so the header line of an earlier run can be reused as-is.
 
-`-f`/`--force` reads what it can from a damaged file, such as a session that crashed partway, instead of stopping. Without it, a damaged file is an error. Either way, `eprime-read` says what was wrong on standard error.
+A damaged file, such as a session that crashed partway, is read as far as it goes: the rows before the damage are converted and a warning on standard error says what was wrong. A file that can't be read at all is reported and skipped, and the other files are still converted. `--strict` writes nothing at all if any input is damaged or unreadable. (`-f`/`--force` used to turn on this best-effort reading; it is now the default, and the flag is accepted but does nothing.)
+
+The exit status says how it went:
+
+| Status | Meaning |
+|---|---|
+| 0 | Every input was read cleanly. |
+| 2 | Output was written but is incomplete: an input was damaged or unreadable. |
+| 1 | Nothing was written: no input could be read, `--strict` found a problem, or the command line was wrong. |
+| 141 | Whatever was reading the output (such as `head`) stopped early. |
 
 `-v`/`--verbose` reports more about each file as it is read; `-q`/`--quiet` reports errors only.
 
@@ -55,7 +65,7 @@ eprime-read dump session.edat
 eprime-read dump -s stream_variables -n 0 broken.edat3
 ```
 
-`dump` is the tool for a .edat (or .edat2 or .edat3) file that doesn't convert properly. It decodes each stream as far as it can, and where that stops it prints the byte offset and the surrounding bytes. A stream that fails does not stop the ones after it. `-s` restricts the listing to one stream, `-n` caps how many items each stream prints (`0` for all).
+`dump` also reads standard input when the file is `-`. It is the tool for a .edat (or .edat2 or .edat3) file that doesn't convert properly. It decodes each stream as far as it can, and where that stops it prints the byte offset and the surrounding bytes. A stream that fails does not stop the ones after it. `-s` restricts the listing to one stream, `-n` caps how many items each stream prints (`0` for all).
 
 ### As a library
 
@@ -69,9 +79,27 @@ columns, rows = read("session.edat")
 
 `rows` is a list of dicts keyed by column name, one per trial (the lowest logging level). Values are `None` when the column does not apply at that row's level, and `""` when E-Prime logged an empty string.
 
-Errors raised on purpose derive from `eprime_read.EprimeReadError`: `UnknownTypeError` for a file that isn't E-Prime output, and `DamagedFileError` for one that is but doesn't decode. `read(path, force=True)` returns what it can from a damaged file instead.
+To read several files into one table, as `convert` does, use `read_all`. Its result goes straight into a data frame:
+
+```python
+from pathlib import Path
+
+import pandas as pd
+from eprime_read import read_all
+
+columns, rows = read_all(Path("data").glob("*.edat3"))
+df = pd.DataFrame(rows, columns=columns)
+```
+
+`read` also takes a binary file object, such as `sys.stdin.buffer` or an open file, and sniffs what kind of E-Prime file it holds.
+
+Errors raised on purpose derive from `eprime_read.EprimeReadError`: `UnknownTypeError` for a file that isn't E-Prime output, and `DamagedFileError` for one that is but doesn't decode. `read(path, force=True)` (and `read_all`) return what they can from a damaged file instead, logging a warning.
 
 The library logs warnings (for example, when `force=True` skips damage) to the `eprime_read` logger and configures no handlers of its own, so they appear wherever your application's logging sends them.
+
+## Shell completion
+
+`eprime-read --install-completion` installs tab completion for commands and options in bash, zsh or fish. It writes a completion script for the shell you are running and adds a line to your shell's startup file (such as `~/.bashrc`) to load it; start a new shell to use it.
 
 ## Development
 

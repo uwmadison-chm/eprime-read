@@ -24,7 +24,7 @@ def test_verbose_reports_debug_detail_on_stderr(inputs, capsys):
     path = inputs / "ASRT_play-8000-2.edat2"
     assert main(["convert", "-v", str(path)]) == 0
     err = capsys.readouterr().err
-    assert f"{path}: DEBUG:" in err
+    assert f"{path}: debug:" in err
 
 
 def test_default_level_is_quiet_on_a_good_file(inputs, capsys):

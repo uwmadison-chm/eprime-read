@@ -302,3 +302,63 @@ def test_missing_file_reports_and_exits_nonzero(tmp_path, capsys):
     err = capsys.readouterr().err
     assert str(missing) in err
     assert "Traceback" not in err
+
+
+# -- standard input and output -----------------------------------------------
+
+
+def _run_with_stdin(args, data):
+    return subprocess.run(
+        [sys.executable, "-m", "eprime_read.cli", *args],
+        input=data,
+        capture_output=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("name", [BIG, BINARY, "PainPracticeRegression-13-1.txt"])
+def test_dash_reads_standard_input(inputs, tmp_path, name):
+    from_file = tmp_path / "from_file.tsv"
+    assert main(["convert", str(inputs / name), "-o", str(from_file)]) == 0
+    result = _run_with_stdin(["convert", "-"], (inputs / name).read_bytes())
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == from_file.read_bytes()
+
+
+def test_dash_output_is_standard_output(inputs, capsys):
+    assert main(["convert", str(inputs / BINARY), "-o", "-"]) == 0
+    assert capsys.readouterr().out.startswith("ExperimentName")
+
+
+def test_standard_input_can_only_be_read_once(capsys):
+    assert main(["convert", "-", "-"]) == 1
+    assert "only be read once" in capsys.readouterr().err
+
+
+def test_dump_reads_standard_input(inputs):
+    result = _run_with_stdin(["dump", "-"], (inputs / BINARY).read_bytes())
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(b"<stdin>: OLE2 compound document")
+
+
+# -- protecting inputs ---------------------------------------------------------
+
+
+def test_output_may_not_overwrite_an_input(inputs, tmp_path, capsys):
+    victim = tmp_path / "session.txt"
+    victim.write_bytes((inputs / "PainPracticeRegression-13-1.txt").read_bytes())
+    before = victim.read_bytes()
+    assert main(["convert", str(victim), "-o", str(victim)]) == 1
+    assert "refusing to overwrite" in capsys.readouterr().err
+    assert victim.read_bytes() == before
+
+
+# -- help ----------------------------------------------------------------------
+
+
+def test_help_has_examples_and_exit_status(capsys):
+    main(["convert", "--help"])
+    out = capsys.readouterr().out
+    assert "eprime-read convert -o all.tsv" in out
+    assert "Exit status" in out
+    assert "[default: False]" not in out
