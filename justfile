@@ -52,13 +52,11 @@ test-all:
         uv run --python "$version" pytest -q
     done
 
-# Build the sdist and wheel into dist/.
-build: check test
-    rm -rf dist
-    uv build
-
-# Build, then check the result as PyPI and a fresh install will see it.
-check-dist:
+# Checks: twine's strict check, no test files or sample data in the sdist, and
+# the CLI run from the wheel in an isolated environment.
+#
+# Build the sdist and wheel into dist/, and check them as PyPI will see them.
+build:
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf dist
@@ -69,33 +67,67 @@ check-dist:
         echo "error: the sdist contains test files" >&2
         exit 1
     fi
-    # Install the wheel alone, away from the project, and use it.
     wheel=(dist/*.whl)
     uv run --isolated --no-project --with "${wheel[0]}" eprime-read --version
     uv run --isolated --no-project --with "${wheel[0]}" \
         eprime-read convert tests/data/inputs/PainPracticeRegression-13-1.edat >/dev/null
     echo "dist/ is good"
 
-# Bump the version and date the changelog first; see CONTRIBUTING.md.
+# -- Releasing (see CONTRIBUTING.md) -------------------------------------------
 #
-# Tag the pyproject.toml version and push the tag, which publishes to PyPI.
-release:
+# Versions are dates, YYYY.M.D, with .N added for a second release the same
+# day. The usual sequence: `just bump` on a branch, merge it, then
+# `just tag-release` on main.
+
+# Standard library only, so it needs no project environment.
+release_py := "uv run --no-project --quiet python scripts/release.py"
+
+# Print the version in pyproject.toml.
+version:
+    @uv version --short
+
+# List versions with whether each is tagged and on PyPI.
+list-versions:
+    @git fetch --quiet --tags origin || echo "(could not fetch tags; showing local ones)"
+    @{{ release_py }} list
+
+# Set the version (default: today's date), date the changelog, and commit.
+bump version="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fail() { echo "error: $*" >&2; exit 1; }
+    [ -z "$(git status --porcelain)" ] || fail "commit or stash your changes first"
+    git fetch --quiet --tags origin || echo "warning: could not fetch tags" >&2
+    version="$({{ release_py }} next {{ version }})"
+    # The changelog first: it is the step that refuses (nothing to release), and
+    # it changes nothing when it does. Undo it if setting the version fails.
+    {{ release_py }} changelog "$version"
+    uv version --quiet "$version" || { git checkout -- CHANGELOG.md; exit 1; }
+    git add pyproject.toml uv.lock CHANGELOG.md
+    git commit --quiet -m "Release $version"
+    echo "Committed version $version. Merge it to main, then run: just tag-release"
+
+# Pushing the tag starts the Publish workflow, which uploads to PyPI.
+#
+# Tag the pyproject.toml version on an up-to-date main and push the tag.
+tag-release:
     #!/usr/bin/env bash
     set -euo pipefail
     version="$(uv version --short)"
     tag="v$version"
     fail() { echo "error: $*" >&2; exit 1; }
-    [ "$(git branch --show-current)" = main ] || fail "release from main"
+    [ "$(git branch --show-current)" = main ] || fail "tag releases on main"
     [ -z "$(git status --porcelain)" ] || fail "commit or stash your changes first"
-    git fetch --quiet origin main
+    git fetch --quiet --tags origin main
     [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
         || fail "main and origin/main differ; pull or push first"
-    grep -q "^## \[$version\]" CHANGELOG.md \
-        || fail "CHANGELOG.md has no section for $version"
-    git rev-parse -q --verify "refs/tags/$tag" >/dev/null && fail "$tag already exists"
+    {{ release_py }} has-changelog "$version" \
+        || fail "CHANGELOG.md has no section for $version; run just bump"
+    git rev-parse -q --verify "refs/tags/$tag" >/dev/null \
+        && fail "$tag already exists; run just bump for a new version"
     git tag -a "$tag" -m "eprime-read $version"
-    git push origin "$tag"
-    echo "Pushed $tag; follow the Publish workflow on GitHub."
+    git push --quiet origin "$tag"
+    echo "Pushed $tag; the Publish workflow on GitHub takes it from here."
 
 # Install or update the development environment.
 sync:

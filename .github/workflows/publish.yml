@@ -1,7 +1,8 @@
 name: Publish
 
-# Pushing a tag like v1.2.3 publishes that version to PyPI. The tag must match
-# the version in pyproject.toml; `just release` creates and pushes it.
+# Pushing a tag like v2026.12.10 publishes that version to PyPI. The tag must
+# match the version in pyproject.toml; `just tag-release` creates and pushes it.
+# See CONTRIBUTING.md.
 on:
   push:
     tags: ["v*"]
@@ -29,10 +30,16 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match version $version in pyproject.toml"
             exit 1
           fi
+          # Date versions: YYYY.M.D, no leading zeros, optional .N (see
+          # scripts/release.py, which `just bump` uses to make them).
+          if ! echo "$version" | grep -Eq '^[0-9]{4}\.(1[0-2]|[1-9])\.(3[01]|[12][0-9]|[1-9])(\.[1-9][0-9]*)?$'; then
+            echo "::error::$version is not a date version like 2026.12.10"
+            exit 1
+          fi
 
       # Builds once; the publish job uploads exactly these files.
       - name: Build and check
-        run: uv run just check-dist
+        run: uv run just build
 
       - uses: actions/upload-artifact@v7
         with:
