@@ -8,6 +8,7 @@ the per-level counters.
 """
 
 from collections.abc import Iterable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Self
 
@@ -42,10 +43,8 @@ class Frame:
 
     def set_parent(self, new_parent: Self | None) -> None:
         if self.parent is not None and new_parent is not self.parent:
-            try:
+            with suppress(ValueError):
                 self.parent.children.remove(self)
-            except ValueError:
-                pass
         self.parent = new_parent
         if new_parent is not None:
             new_parent.children.append(self)

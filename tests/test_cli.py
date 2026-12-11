@@ -19,7 +19,7 @@ BINARY = "PainPracticeRegression-13-1.edat"
 def run_cli(args, read_bytes=64):
     """Start the CLI, read a little of its output, then close the pipe."""
     proc = subprocess.Popen(
-        [sys.executable, "-m", "eprime_read.cli"] + args,
+        [sys.executable, "-m", "eprime_read.cli", *args],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -31,12 +31,12 @@ def run_cli(args, read_bytes=64):
 
 
 def read_raw(path):
-    with open(str(path), "r", newline="") as f:
+    with path.open(newline="") as f:
         return f.read()
 
 
 def parse(path, delimiter="\t"):
-    with open(str(path), "r", newline="") as f:
+    with path.open(newline="") as f:
         return list(csv.reader(f, delimiter=delimiter))
 
 
@@ -96,7 +96,7 @@ def test_several_files_merge_into_one_table(tmp_path, inputs):
 
 
 @pytest.mark.parametrize(
-    "text,separator",
+    ("text", "separator"),
     [
         ("tab", "\t"),
         ("comma", ","),
@@ -161,7 +161,7 @@ def test_missing_and_empty_are_both_blank():
 
 
 @pytest.mark.parametrize(
-    "value,field",
+    ("value", "field"),
     [
         ("plain", "plain"),
         ("has\ttab", '"has\ttab"'),
@@ -278,7 +278,8 @@ def test_dump_reports_the_offset_where_a_stream_desyncs(tmp_path, inputs, capsys
 def test_no_arguments_prints_help(capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
-    assert "convert" in out and "dump" in out
+    assert "convert" in out
+    assert "dump" in out
 
 
 @pytest.mark.parametrize("args", [["--nonsense"], ["convert"], ["nope"]])

@@ -22,6 +22,7 @@ and a huge file can be paged rather than buffered.
 import os
 from collections.abc import Callable, Iterator
 from contextlib import suppress
+from pathlib import Path
 
 import olefile
 
@@ -291,7 +292,7 @@ def dump_file(
                 f"no stream named {stream!r}. Available streams: {', '.join(names)}"
             )
 
-        yield f"{os.path.basename(path)}: OLE2 compound document, {len(names)} streams"
+        yield f"{Path(path).name}: OLE2 compound document, {len(names)} streams"
 
         # 1/stream_data cannot be read without these, but a file whose formats
         # are unreadable is exactly the sort this command exists for, so a

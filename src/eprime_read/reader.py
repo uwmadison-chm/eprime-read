@@ -1,8 +1,8 @@
 """Entry points for reading E-Prime data files into columns + rows."""
 
 import logging
-import os
 from collections.abc import Iterable
+from pathlib import Path
 
 import olefile
 
@@ -36,8 +36,7 @@ def read_text_file(
 
     See `read` for the meaning of the arguments and the return value.
     """
-    with open(path, "rb") as f:
-        text = decode_text(f.read())
+    text = decode_text(Path(path).read_bytes())
     if not LogfileParser.can_parse(text):
         # No path in the message: callers know which file they handed over, and
         # the CLI prefixes each error with it.
@@ -52,7 +51,7 @@ def is_binary(path: StrPath) -> bool:
     The suffix decides when it is one E-Prime uses. Anything else is sniffed,
     so a renamed .edat still reads; what is not an OLE2 file is tried as text.
     """
-    suffix = os.path.splitext(os.fspath(path))[1].lower()
+    suffix = Path(path).suffix.lower()
     if suffix in BINARY_SUFFIXES:
         return True
     if suffix in TEXT_SUFFIXES:

@@ -6,6 +6,7 @@ import os
 import signal
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import Annotated, TextIO
 
@@ -146,7 +147,7 @@ def read_column_file(path: StrPath, delimiter: str = "\t") -> list[str]:
     one -- keeping the header line of an earlier run -- works whatever separator
     that run used.
     """
-    with open(path, "r", newline="") as f:
+    with Path(path).open(newline="") as f:
         for row in csv.reader(f, delimiter=delimiter, quotechar='"'):
             return row
     return []
@@ -165,10 +166,9 @@ def write_to_stdout(write: Callable[[TextIO], None]) -> int:
         write(sys.stdout)
         sys.stdout.flush()
     except BrokenPipeError:
-        try:
+        # Not a real file descriptor if this fails; nothing left to silence.
+        with suppress(AttributeError, OSError, ValueError):
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        except (AttributeError, OSError, ValueError):
-            pass  # Not a real file descriptor; nothing left to silence.
         return EPIPE_EXIT
     return 0
 
@@ -263,7 +263,7 @@ def convert(
         all_rows.extend(rows)
 
     if output is not None:
-        with open(output, "w", newline="") as out:
+        with output.open("w", newline="") as out:
             write_delimited(out, merged_columns, all_rows, separator, header)
         return 0
 
