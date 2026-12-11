@@ -36,7 +36,7 @@ eprime-read convert -o merged.tsv *.edat3          # several files, one table
 eprime-read convert -d comma -o out.csv *.txt      # as CSV
 ```
 
-`eprime-read convert` converts one or more files into a delimited format, similar to PST's utilities. Multiple files are merged into one table: columns are kept in the order they are first seen, and rows are concatenated. Output goes to standard output unless `-o` names a file.
+`eprime-read convert` converts one or more files into a delimited format, similar to PST's utilities. Multiple files are merged into one table: columns are kept in the order they are first seen, and rows are concatenated. Output goes to standard output unless `-o` names a file, and is always UTF-8 with `\n` line endings.
 
 `-d`/`--delimiter` takes a single character or one of `tab` (the default), `comma`, `semicolon`, `pipe`, `space`. Values are quoted only when they contain the delimiter, a double quote, or a line break.
 
